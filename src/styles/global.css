@@ -2,3 +2,7 @@
 body { margin: 0; }
 .shell { max-width: 48rem; margin: 4rem auto; padding: 0 1.5rem; }
 section { background: white; border: 1px solid #d9e0e4; border-radius: .75rem; padding: 1rem 1.5rem; }
+[data-auth] form { display: grid; gap: .8rem; max-width: 26rem; }
+[data-auth] label { display: grid; gap: .25rem; }
+[data-auth] label[hidden] { display: none; }
+[data-auth] input, [data-auth] button { font: inherit; padding: .5rem; }

@@ -2,7 +2,9 @@
 
 ## 起動と確認
 
-Node.js 22.12 以降と npm を使用する。`npm ci` で依存関係を入れ、`npm run dev` で表示、`npm run build` で型確認とビルド、`npm test` でテストコードの型確認と自動テストを行う。テスト実行は Node.js の型除去機能を使用する。表示されるのは起動確認画面で、文書編集・永続化は未実装。
+Node.js 22.12 以降と npm を使用する。`npm ci` で依存関係を入れ、`npm run dev` で表示、`npm run build` で型確認とビルド、`npm test` でテストコードの型確認と自動テストを行う。テスト実行は Node.js の型除去機能を使用する。画面は認証機能の試作で、文書編集・Neon への永続化は未実装。
+
+認証の実接続には Neon プロジェクトで Managed Better Auth を有効化し、その公開 Auth Base URL を `.env.local` の `VITE_NEON_AUTH_URL` に設定する（[Neon の手順](https://neon.com/docs/auth/quick-start/react)）。認証先でアプリの公開元を許可し、メール認証などの運用設定を整える。`.env.example` は書式の見本で、動作する接続先ではない。`VITE_` 付きの値はブラウザに公開されるため、データベース接続文字列、パスワード、秘密鍵を設定しない。実際の Neon プロジェクトでの登録、メール確認、ログイン、ログアウトは未検証。
 
 文書管理の開発用検証画面は、開発サーバー上の `/tests/browser/workspace.html` で開ける。本番とは別名の IndexedDB を使う。この画面の入力欄は仮実装で、本文を編集すると属性を消すため、実文書や日本語入力・速度表示の評価には使わない。
 

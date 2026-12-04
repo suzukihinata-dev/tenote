@@ -1,12 +1,23 @@
-/** 起動確認用の仮画面。編集・保存機能は未実装。 */
+import { createNeonAuthService } from "../infrastructure/neon-auth.ts";
+import { mountAuthView } from "./auth/auth-view.ts";
+
+/** 認証画面。文書の編集とサーバー保存は未接続。 */
 export function mountApp(root: HTMLElement): void {
   root.innerHTML = `
     <main class="shell">
       <h1>tenote</h1>
       <p>執筆過程を振り返るためのアプリ</p>
       <section aria-labelledby="status-title">
-        <h2 id="status-title">開発中</h2>
-        <p>現在は開発基盤のみです。文章の編集・保存・入力速度の表示はまだ利用できません。</p>
+        <h2 id="status-title">アカウント</h2>
+        <div data-auth></div>
       </section>
     </main>`;
+  const area = root.querySelector<HTMLElement>("[data-auth]")!;
+  const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
+  if (!authUrl) {
+    area.textContent = "認証サービスが設定されていません。";
+    return;
+  }
+  try { mountAuthView(area, createNeonAuthService(authUrl)); }
+  catch { area.textContent = "認証サービスの設定が正しくありません。"; }
 }
