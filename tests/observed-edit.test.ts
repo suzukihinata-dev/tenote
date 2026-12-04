@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getConfirmedReplacement, type ObservedEdit } from "../src/ui/editor/observed-edit.ts";
+
+const base: ObservedEdit = {
+  before: "A😀B", after: "A貼\n付B", selectionStart: 1, selectionEnd: 3,
+  inputType: "insertFromPaste", isComposing: false, isTrusted: true,
+};
+
+test("選択範囲への複数行貼り付けを UTF-16 単位で特定する", () => {
+  assert.deepEqual(getConfirmedReplacement(base), { start: 1, end: 3, text: "貼\n付", kind: "pasted" });
+});
+
+test("IME・合成イベント・通常入力の入力元を推測しない", () => {
+  for (const edit of [
+    { ...base, isComposing: true }, { ...base, isTrusted: false },
+    { ...base, inputType: "insertText" }, { ...base, inputType: "insertCompositionText" },
+  ]) assert.equal(getConfirmedReplacement(edit)?.kind, "unknown");
+});
+
+test("前後の一致しない操作、範囲不正、undo、選択のない削除は確定しない", () => {
+  for (const edit of [
+    { ...base, after: "X貼\n付B" }, { ...base, selectionEnd: 99 },
+    { ...base, selectionStart: 1.5 }, { ...base, inputType: "historyUndo" },
+    { ...base, selectionEnd: 1, inputType: "deleteContentBackward" },
+    { ...base, after: base.before },
+  ]) assert.equal(getConfirmedReplacement(edit), null);
+});
+
+test("選択範囲の削除を扱う", () => {
+  assert.deepEqual(getConfirmedReplacement({ ...base, after: "AB", inputType: "deleteContentBackward" }),
+    { start: 1, end: 3, text: "", kind: "unknown" });
+});

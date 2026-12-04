@@ -1,23 +1,29 @@
-import { test } from "node:test";
-import { strictEqual } from "node:assert";
-import { classifyInputInterval, InputSpeedTracker } from "../src/core/input-speed.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyInputInterval, createInputSpeedTracker } from "../src/core/input-speed.ts";
 
-test("入力間隔の境界と測定不能値を区分する", () => {
-  for (const [input, expected] of [[null, "unknown"], [-1, "unknown"], [NaN, "unknown"], [Infinity, "unknown"], [0, "fast"], [249, "fast"], [250, "medium"], [999, "medium"], [1000, "slow"], [4999, "slow"], [5000, "unknown"]] as const) {
-    strictEqual(classifyInputInterval(input), expected);
+test("速度の区分は境界とその前後を定義どおりに扱う", () => {
+  for (const [elapsed, expected] of [[1, "fast"], [199, "fast"], [200, "medium"], [499, "medium"], [500, "slow"], [4999, "slow"], [5000, "unknown"], [5001, "unknown"]] as const) {
+    assert.equal(classifyInputInterval(100, 100 + elapsed), expected);
   }
 });
 
-test("初回、中断、貼り付けなどによるリセットと不正な時刻を扱う", () => {
-  const tracker = new InputSpeedTracker();
-  strictEqual(tracker.recordTyped(100), "unknown");
-  strictEqual(tracker.recordTyped(349), "fast");
-  strictEqual(tracker.recordTyped(5349), "unknown");
-  strictEqual(tracker.recordTyped(5599), "medium");
+test("最初の入力、逆行・同時刻、非有限値は不明にする", () => {
+  assert.equal(classifyInputInterval(null, 10), "unknown");
+  assert.equal(classifyInputInterval(10, 10), "unknown");
+  assert.equal(classifyInputInterval(10, 9), "unknown");
+  assert.equal(classifyInputInterval(NaN, 10), "unknown");
+  assert.equal(classifyInputInterval(10, Infinity), "unknown");
+});
+
+test("中断、非対象操作と不正時刻の後は再測定する", () => {
+  const tracker = createInputSpeedTracker();
+  assert.equal(tracker.recordDirectInput(100), "unknown");
+  assert.equal(tracker.recordDirectInput(250), "fast");
+  assert.equal(tracker.recordDirectInput(5250), "unknown");
+  assert.equal(tracker.recordDirectInput(5500), "medium");
   tracker.reset();
-  strictEqual(tracker.recordTyped(5600), "unknown");
-  strictEqual(tracker.recordTyped(1), "unknown");
-  strictEqual(tracker.recordTyped(2), "unknown");
-  strictEqual(tracker.recordTyped(NaN), "unknown");
-  strictEqual(tracker.recordTyped(5), "unknown");
+  assert.equal(tracker.recordDirectInput(5700), "unknown");
+  assert.equal(tracker.recordDirectInput(NaN), "unknown");
+  assert.equal(tracker.recordDirectInput(6000), "unknown");
 });

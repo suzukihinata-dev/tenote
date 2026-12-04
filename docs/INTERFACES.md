@@ -6,7 +6,7 @@
 
 ## 文書と文字属性
 
-`TenoteDocument` は `id`、`title`、`text`、`spans`、`updatedAt` を持つ。`updatedAt` は UTC の ISO 8601 文字列。`TextSpan` は `{ start, end, kind, speed }`。範囲は JavaScript の文字列と同じ UTF-16 コード単位で開始を含み終了を含まない。絵文字等は複数単位になり得る。範囲は `0 <= start < end <= text.length` を満たし、重ならないものとする。属性のない範囲は不明として扱う。`kind` は `typed | pasted | unknown`、`speed` は `slow | medium | fast | unknown`。貼り付けや測定不能の場合の速度は `unknown` とする。境界値・色は [初期版の設計案](INITIAL-DESIGN-PROPOSAL.md) の暫定値と PR #36 の差異を確認中。日本語入力の判定は未決定。各操作時の範囲更新は部品として実装済みだが、編集画面には未接続。
+`TenoteDocument` は `id`、`title`、`text`、`spans`、`updatedAt` を持つ。`updatedAt` は UTC の ISO 8601 文字列。`TextSpan` は `{ start, end, kind, speed }`。範囲は JavaScript の文字列と同じ UTF-16 コード単位で開始を含み終了を含まない。絵文字等は複数単位になり得る。範囲は `0 <= start < end <= text.length` を満たし、重ならないものとする。属性のない範囲は不明として扱う。`kind` は `typed | pasted | unknown`、`speed` は `slow | medium | fast | unknown`。貼り付けや測定不能の場合の速度は `unknown` とする。境界値・色は共同担当者の [入力速度の暫定案](INPUT_SPEED_DRAFT.md) に合わせる。日本語入力の判定は未決定。各操作時の範囲更新は部品として実装済みだが、編集画面には未接続。
 
 ## 関数と結果
 
@@ -37,7 +37,7 @@ else console.log(result.error);
 
 ## API・DB
 
-現時点で HTTP API やサーバーは存在しない。`DocumentRepository` をアプリ内部の呼び出し契約とする。保存部品は IndexedDB の `tenote` データベース、バージョン 1 の `documents` ストアに文書を ID をキーとして保存する。スキーマの移行方法は未定義。外部送信やユーザー識別は現状行わない。
+現時点で HTTP API やサーバーは存在しない。`DocumentRepository` をアプリ内部の呼び出し契約とする。既存の試作保存部品は IndexedDB の `tenote` データベースを使用し、外部送信やユーザー識別を行わない。これは以前の端末内保存案の試作である。現在は Neon 保存を前提とし、サーバー API、認証、アクセス制御、データの移行・復旧を設計・実装する必要がある。
 
 ## 画面と状態
 
