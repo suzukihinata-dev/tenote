@@ -6,10 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "tsc --noEmit --project tsconfig.tests.json && node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.e2e.mjs",
+    "measure:core": "node --experimental-strip-types scripts/measure-edit-core.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
+    "fake-indexeddb": "^6.2.8",
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@neon/neon-js": "^0.10.2",
+    "@neondatabase/serverless": "^1.2.2",
+    "@node-rs/argon2": "^2.2.2"
   }
 }

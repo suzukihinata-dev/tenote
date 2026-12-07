@@ -47,6 +47,27 @@ test("属性境界がサロゲートペアを分割する場合は文字を保�
   }), [{ text: "😀", kind: "unknown", speed: "unknown" }]);
 });
 
+test("結合文字や複数コードポイント絵文字を分割せず属性不明とする", () => {
+  const value = "Aか\u3099👩‍💻🇯🇵B";
+  const segments = getAttributeSegments({
+    ...base, text: value,
+    spans: [
+      { start: 0, end: 2, kind: "typed", speed: "fast" },
+      { start: 2, end: 4, kind: "pasted", speed: "unknown" },
+      { start: 4, end: 9, kind: "typed", speed: "slow" },
+      { start: 9, end: value.length, kind: "typed", speed: "medium" },
+    ],
+  });
+  assert.deepEqual(segments, [
+    { text: "A", kind: "typed", speed: "fast" },
+    { text: "か\u3099", kind: "unknown", speed: "unknown" },
+    { text: "👩‍💻", kind: "unknown", speed: "unknown" },
+    { text: "🇯🇵", kind: "unknown", speed: "unknown" },
+    { text: "B", kind: "typed", speed: "medium" },
+  ]);
+  assert.equal(segments.map((item) => item.text).join(""), value);
+});
+
 test("重複または範囲外の属性を表示しない", () => {
   const span = { start: 0, end: 2, kind: "typed" as const, speed: "unknown" as const };
   assert.throws(() => getAttributeSegments({ ...base, text: "abc", spans: [span, span] }));
