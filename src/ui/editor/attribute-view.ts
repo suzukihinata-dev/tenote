@@ -1,4 +1,6 @@
 import type { InputKind, SpeedBand, TenoteDocument } from "../../contracts/document.ts";
+import { findAttributeCategory } from "./attribute-style.ts";
+import { createAttributeLegend, createAttributeLimits } from "./attribute-legend.ts";
 
 export interface AttributeSegment {
   text: string;
@@ -77,44 +79,34 @@ export function getAttributeSegments(documentData: TenoteDocument): AttributeSeg
   return safeSegments;
 }
 
-const kindLabels: Record<InputKind, string> = { typed: "直接入力", pasted: "貼り付け", unknown: "入力元不明" };
-const speedLabels: Record<SpeedBand, string> = { slow: "遅い", medium: "普通", fast: "速い", unknown: "不明" };
-// 暫定の配色。判定の境界値とは独立して変更できる。
-const speedColors: Record<SpeedBand, string> = {
-  slow: "#92400e", medium: "#166534", fast: "#1d4ed8", unknown: "#4b5563",
-};
-
-/** 色と文字の両方で区分を確認できる。 */
+/**
+ * 色と文字の両方で区分を確認できる。
+ * 限界の説明を最初に置き、本文が長くても凡例の前に範囲の一覧を読めるようにする。
+ */
 export function createAttributeView(documentData: TenoteDocument): HTMLElement {
   const segments = getAttributeSegments(documentData);
   const section = document.createElement("section");
   const title = document.createElement("h2");
   title.textContent = "入力の特徴";
-  section.append(title);
-  const explanation = document.createElement("p");
-  explanation.textContent = "表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。";
-  section.append(explanation);
-  const legend = document.createElement("p");
-  legend.append("入力速度の色（暫定）： ");
-  for (const speed of ["slow", "medium", "fast", "unknown"] as const) {
-    const entry = document.createElement("span");
-    entry.textContent = `${speedLabels[speed]}　`;
-    entry.style.color = speedColors[speed];
-    legend.append(entry);
-  }
-  section.append(legend);
+  section.append(title, createAttributeLimits());
   const list = document.createElement("ol");
+  if (segments.length > 0) {
+    const listTitle = document.createElement("h3");
+    listTitle.textContent = "範囲ごとの表示";
+    section.append(listTitle);
+  }
   for (const segment of segments) {
+    const definition = findAttributeCategory(segment.kind, segment.speed);
     const item = document.createElement("li");
     const label = document.createElement("span");
-    label.textContent = `${kindLabels[segment.kind]}・速度：${speedLabels[segment.speed]}：`;
+    label.textContent = `${definition.label}：`;
     const text = document.createElement("span");
     text.style.whiteSpace = "pre-wrap";
-    text.style.color = speedColors[segment.kind === "typed" ? segment.speed : "unknown"];
+    text.style.color = definition.color;
     text.textContent = segment.text;
     item.append(label, text);
     list.append(item);
   }
-  section.append(list);
+  section.append(list, createAttributeLegend());
   return section;
 }
