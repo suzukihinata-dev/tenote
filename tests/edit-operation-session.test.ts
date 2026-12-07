@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { deepStrictEqual, strictEqual, throws } from "node:assert";
+import { deepStrictEqual, ok, strictEqual, throws } from "node:assert";
 import { EditOperationSession } from "../src/core/edit-operation-session.ts";
 import type { TenoteDocument } from "../src/contracts/document.ts";
 
@@ -31,6 +31,24 @@ test("確認済みの置換は前後の属性を残し、本文と共に元に�
   deepStrictEqual(session.redo(), edited);
   deepStrictEqual(session.redo(), pasted);
   deepStrictEqual(session.redo(), deleted);
+});
+
+test("履歴のどの状態も契約の項目だけでできており、操作の時刻や順序の記録を残さない", () => {
+  const session = new EditOperationSession(initial);
+  const first = session.apply(initial.text, "ab😀cd", {
+    start: 5, end: 5, text: "d", kind: "typed", speed: "fast",
+  });
+  const second = session.apply(first.text, "ab😀d", {
+    start: 4, end: 5, text: "", kind: "unknown", speed: "unknown",
+  });
+  const restored = session.undo();
+  ok(restored);
+  for (const document of [initial, first, second, restored]) {
+    deepStrictEqual(Object.keys(document).sort(), ["id", "spans", "text", "title", "updatedAt"]);
+    for (const span of document.spans) deepStrictEqual(Object.keys(span).sort(), ["end", "kind", "speed", "start"]);
+  }
+  deepStrictEqual(restored, first);
+  deepStrictEqual(session.redo(), second);
 });
 
 test("不確かな変更は属性を不明にし、取り消すと元の属性に戻る", () => {

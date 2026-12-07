@@ -31,6 +31,8 @@
   - 初期版の UTF-8 テキスト書き出しを採用し、本文以外の入力属性等を含めない方針を [要件定義書](REQUIREMENTS.md) に記載。
 - [x] R1-007 入力速度の測定方法と表示区分を決める @suzukihinata-dev ([#9](https://github.com/suzukihinata-dev/tenote/issues/9))
   - 共同担当者の [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を採用。単一文字の直接入力を測定し、区分・色・初回・中断時の扱いと境界確認方法を記載。境界値は自動テスト済み。表示の見え方と日本語入力の実環境検証は別タスクとして未完了。
+- [x] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
+  - 初期版は収集・保存・再生しない。[詳細な操作履歴の方針](HISTORY-POLICY.md) に、表示用の属性との区別、編集中の一時的な履歴（メモリ上・最大100件・非永続）、収集する場合に決める項目（目的・粒度・保存期間・説明・削除方法）を記載。編集と元に戻す・やり直しのどの状態も文書と範囲は契約の項目だけでできていることを自動テストで確認。
 - [x] R1-001 TASK.mdの記述規約を整える @suzukihinata-dev
 - [x] R1-002 完了済みタスクをARCHIVE.mdへ移行する @suzukihinata-dev
 - [x] R1-003 tenoteの要件定義書を作成する @suzukihinata-dev
