@@ -66,7 +66,7 @@ export class DocumentWorkspace {
     root.ownerDocument.defaultView?.addEventListener("beforeunload", this.beforeUnload);
     const dom = root.ownerDocument;
     const explanation = dom.createElement("p");
-    explanation.textContent = "保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます。サーバーへの保存はまだありません。共有端末では他の利用者が読める場合があります。ブラウザのデータ削除や端末の故障により失われることがあるため、失って困る文書は「テキストを書き出す」で手元に残してください。";
+    explanation.textContent = "保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます。サーバーへの保存はまだありません。同じブラウザでは、別のアカウントでログインしても保存された文書を読んだり変更したりできます。ログアウトしても文書は削除されません。ブラウザのデータ削除や端末の故障により失われることがあります。「テキストを書き出す」では本文のみを保存し、入力の色や属性は復元できません。";
     this.listRoot = dom.createElement("div");
     this.editorArea = dom.createElement("section");
     this.status = dom.createElement("p");
