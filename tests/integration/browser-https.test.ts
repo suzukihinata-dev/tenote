@@ -20,11 +20,11 @@ import { createPostgresRecoveryRepository } from "../../server/documents/postgre
 import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
 import { createDocumentHttpHandler } from "../../server/documents/http-prototype.ts";
 import { createShareHttpHandler } from "../../server/documents/share-http-prototype.ts";
+import { validateTestDatabase } from "./validate-test-database.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
 if (!address) throw new Error("TENOTE_TEST_DATABASE_URL が必要です");
-const target = new URL(address);
-if (target.protocol !== "postgresql:" || !["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/tenote_test") throw new Error("ローカルの tenote_test DB が必要です");
+validateTestDatabase(address);
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(value => value && existsSync(value));
 if (!executablePath) throw new Error("Chrome または Chromium が必要です");
 
@@ -86,7 +86,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     const reader = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await author.newPage();
     const viewer = await reader.newPage();
-    page.setDefaultTimeout(5000); viewer.setDefaultTimeout(5000);
+    page.setDefaultTimeout(15000); viewer.setDefaultTimeout(15000);
     const mount = async (targetPage: Page) => {
       await targetPage.evaluate(async () => {
         const path = "/src/ui/app.ts";
@@ -127,6 +127,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await viewer.getByText("共有文書が見つからないか、公開が停止されています。").waitFor();
     await page.getByRole("button", { name: "「実通信の文書」を削除" }).click();
     await page.getByRole("button", { name: "削除する" }).click();
+    await page.getByRole("button", { name: "実通信の文書", exact: true }).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "削除した文書を表示" }).click();
     await page.getByRole("button", { name: "「実通信の文書」を復元" }).click();
     await page.getByText("文書を復元しました。").waitFor();

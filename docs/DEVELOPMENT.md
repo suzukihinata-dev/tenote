@@ -50,7 +50,7 @@ GitHub のサブ Issue は作業のまとまりであり、依存順序は各 Is
 
 ## ローカル PostgreSQL による文書保存の結合テスト
 
-`npm run test:postgres` は、ローカルの `tenote_test` データベースに毎回ランダムなスキーマを作成して候補スキーマと実 SQL を検証し、終了時にそのスキーマを削除する。接続先は `localhost` / `127.0.0.1` / `::1` の `tenote_test` に限定する。既存データを使わず、専用の一時コンテナで実行する。
+`npm run test:postgres` は、ローカルの `tenote_test` データベースに毎回ランダムなスキーマを作成して候補スキーマと実 SQL を検証し、終了時にそのスキーマを削除する。通常の接続先は `localhost` / `127.0.0.1` / `::1` の `tenote_test` に限定する。既存データを使わず、専用の一時コンテナで実行する。
 
 ```sh
 docker run --rm -d --name tenote-pg-test -e POSTGRES_PASSWORD=tenote-test -e POSTGRES_DB=tenote_test -p 127.0.0.1:55432:5432 postgres:16
@@ -65,3 +65,5 @@ docker stop tenote-pg-test
 別の結合テストは同じ `test:postgres` で、Chrome または Chromium と `openssl` を使い、一時的な自己署名証明書によるローカル HTTPS、試験用の HTTP 中継、実際の認証・文書・共有処理、PostgreSQL を接続する。登録から保存・共有・停止・復元・ログアウトまでと Cookie の属性を確認する。ブラウザは自己署名証明書の検証を無効にし、試験用の固定送信元と PostgreSQL ベースの試行制限を使う。必要に応じて `TENOTE_CHROME_PATH` に Chrome の実行ファイルを指定する。この構成は Neon や本番の HTTPS・送信元識別の検証ではない。
 
 認証制限の `createPostgresAuthRateLimiter` は、実行基盤側が信頼できる送信元を渡すことを前提とする。利用者が設定できるヘッダーをそのまま送信元として扱わない。DB には秘密鍵付きの HMAC を格納し、送信元とユーザー名を平文では残さない。制限値は暫定値であり、期限切れ行の定期削除や鍵の管理・更新、分散環境での運用は別途必要。共有先の未認証閲覧 API の制限も含まれていない。
+
+Neon の検証では `node scripts/test-neon-branch.mjs PROJECT_ID BRANCH_ID` を使用する。このスクリプトは既定でない、期限付き、名前が `codex-integration-` で始まるスキーマのみのブランチとその書き込み先を CLI で確認し、接続文字列を表示・保存せずテストへ渡す。テスト用のスキーマは終了時に削除する。`TENOTE_TEST_ISOLATED_NEON_HOST` を手動で設定するとローカル接続制限を解除するため、本番ホストを絶対に指定しない。2026-12-07 の Neon 検証は試験用 HTTPS 中継とテスト用データを使っており、本番公開・実運用の検証ではない。

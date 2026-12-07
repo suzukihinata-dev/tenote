@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { neon } from "@neondatabase/serverless";
 import { createPostgresDocumentRepository } from "../../server/documents/postgres-documents.ts";
 import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
 import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
@@ -14,14 +15,18 @@ import { createCredentialService } from "../../server/auth/credentials.ts";
 import { createSessionService } from "../../server/auth/sessions.ts";
 import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
 import { createPostgresAuthRateLimiter, type AuthLimitPolicies } from "../../server/auth/postgres-rate-limit.ts";
+import { validateTestDatabase } from "./validate-test-database.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
 if (!address) throw new Error("TENOTE_TEST_DATABASE_URL にローカル専用テスト DB を指定してください");
-const url = new URL(address);
-if (url.protocol !== "postgresql:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.pathname !== "/tenote_test") {
-  throw new Error("このテストはローカルの tenote_test DB だけで実行できます");
-}
+validateTestDatabase(address);
+
+test("Neon の HTTP ドライバーでパラメータ付き問い合わせを実行する", { skip: !process.env.TENOTE_TEST_ISOLATED_NEON_HOST }, async () => {
+  const sql = neon(address);
+  const rows = await sql.query("SELECT $1::text AS value", ["tenote-接続確認"]);
+  assert.equal(rows[0].value, "tenote-接続確認");
+});
 
 test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を確認する", async () => {
   const schema = `tenote_test_${randomUUID().replaceAll("-", "")}`;
