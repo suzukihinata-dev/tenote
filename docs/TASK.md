@@ -70,8 +70,11 @@
   - 対応要件：FR-13。完了条件：保存の成功・失敗を区別して表示し、失敗時に再試行できる。
 - [ ] R1-027 確認付きの文書削除を実装する @suzukihinata-dev ([#29](https://github.com/suzukihinata-dev/tenote/issues/29))
   - 対応要件：FR-14。完了条件：削除対象を確認して取り消せるほか、削除確定後は対象が一覧から消える。
-- [ ] R1-028 基本操作のキーボード対応を実装する @KMC-Y-Kimura ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
+- [ ] R1-028 基本操作のキーボード対応を実装する @suzukihinata-dev ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
   - 完了条件：文書の作成、編集、保存、削除と表示の確認をキーボードで行える。
+  - 状況：保存・削除以外の操作は R1-035 として切り出して対応。保存と削除はアプリ本体で未実装のため、R1-024・R1-027 の本体統合後に確認する。
+- [ ] R1-035 編集画面の基本操作と表示の確認をキーボードで行えるようにする @suzukihinata-dev ([#55](https://github.com/suzukihinata-dev/tenote/issues/55))
+  - 完了条件：キーボードだけで、新規文書の作成、本文の編集、元に戻す・やり直し、入力属性の表示の確認、テキストの書き出しを行える。
 - [ ] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
   - 完了条件：R1-011 で決めたアクセス制御・保護・説明を実装し、確認結果を記録する。
 
