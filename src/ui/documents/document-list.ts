@@ -6,6 +6,7 @@ export interface DocumentListActions {
   onOpen(id: string): void;
   onDelete(expected: TenoteDocument): Promise<CheckedDeleteResult>;
   onRefresh(): void;
+  onShare?(document: TenoteDocument): void;
 }
 
 export interface DocumentListOptions {
@@ -99,6 +100,11 @@ export class DocumentList {
         updated.dateTime = document.updatedAt;
         updated.textContent = formatTimestamp(document.updatedAt);
         item.append(updated);
+        if (this.actions.onShare) {
+          const share = this.button("共有", () => this.actions.onShare?.(structuredClone(document)));
+          share.setAttribute("aria-label", `「${name}」を共有`);
+          item.append(share);
+        }
         if (this.confirmingId === document.id) {
           const question = doc.createElement("p");
           question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;

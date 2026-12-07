@@ -9,6 +9,9 @@ import { mountUsernameAuthPrototype } from "./auth/username-auth-prototype.ts";
 import { mountEditorSessionPrototype } from "./editor/editor-session-prototype.ts";
 import { DocumentWorkspace, type WorkspaceEditor, type WorkspaceEditorTools } from "./documents/document-workspace.ts";
 import { mountRecoveryView } from "./documents/recovery-view.ts";
+import { HttpSharing } from "../infrastructure/http-sharing.ts";
+import { mountShareView } from "./sharing/share-view.ts";
+import { mountSharedView } from "./sharing/shared-view.ts";
 
 export interface AppOptions {
   auth?: AuthService;
@@ -25,6 +28,11 @@ export interface AppOptions {
  * 保存先は Neon を予定しているが未実装で、画面は保存先の実装に依存しない。
  */
 export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
+  const hash = root.ownerDocument.defaultView?.location.hash ?? "";
+  if (options.experimentalHttpTransport && hash.startsWith("#share=")) {
+    mountSharedView(root, new HttpSharing(options.experimentalHttpTransport), hash.slice("#share=".length));
+    return;
+  }
   root.innerHTML = `
     <main class="shell">
       <h1>tenote</h1>
@@ -37,16 +45,19 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
         <h2 id="document-title">文書</h2>
         <div data-workspace></div>
         <div data-recovery></div>
+        <div data-sharing></div>
       </section>
     </main>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
   const documents = root.querySelector<HTMLElement>("[data-documents]")!;
   const workspaceRoot = root.querySelector<HTMLElement>("[data-workspace]")!;
   const recoveryRoot = root.querySelector<HTMLElement>("[data-recovery]")!;
+  const sharingRoot = root.querySelector<HTMLElement>("[data-sharing]")!;
   const dom = root.ownerDocument;
   const win = dom.defaultView;
   let workspace: DocumentWorkspace | null = null;
   let recoveryView: { destroy(): void } | null = null;
+  let shareView: { destroy(): void } | null = null;
   const confirmDiscard = (): boolean => Boolean(win?.confirm("保存されていない変更があります。破棄しますか？"));
   const createButton = (): HTMLButtonElement | null => workspaceRoot.querySelector<HTMLButtonElement>("[data-create]");
 
@@ -79,6 +90,10 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       headingLevel: "h3",
       ...(options.experimentalHttpTransport ? { storageExplanation: "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
       recoveryAvailable: Boolean(options.experimentalHttpTransport),
+      ...(options.experimentalHttpTransport ? { onShare: (document: TenoteDocument) => {
+        shareView?.destroy();
+        shareView = mountShareView(sharingRoot, new HttpSharing(options.experimentalHttpTransport!), document.id, document.title);
+      } } : {}),
       mountEditor: mountWorkspaceEditor,
     });
     workspace = instance;
@@ -88,7 +103,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       if (workspace === instance && focusNext) createButton()?.focus();
     });
   };
-  const closeWorkspace = (): void => { recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; };
+  const closeWorkspace = (): void => { shareView?.destroy(); shareView = null; recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; };
   const canSignOut = (): boolean => !workspace || workspace.canClose() ||
     Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？"));
   if (options.experimentalHttpTransport) {
