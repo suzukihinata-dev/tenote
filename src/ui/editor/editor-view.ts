@@ -9,6 +9,8 @@ export interface EditorObservation {
   inputType: string;
   isComposing: boolean;
   isTrusted: boolean;
+  /** 直前の信頼済みキー操作と確定入力が一致した場合のみ設定する。 */
+  directKey?: string;
 }
 
 /** 操作を観測する場合、onTextChange は二重適用を避けるため通知用途にとどめる。 */
@@ -25,6 +27,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   let props = initialProps;
   let reflectedText = initialProps.state.document?.text ?? "";
   let pending: { before: string; start: number; end: number; inputType: string; isComposing: boolean; isTrusted: boolean } | null = null;
+  let directKey: string | null = null;
   const element = document.createElement("section");
   const label = document.createElement("label");
   const textarea = document.createElement("textarea");
@@ -44,6 +47,11 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
       inputType: event.inputType, isComposing: event.isComposing, isTrusted: event.isTrusted,
     } : null;
   };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    directKey = event.isTrusted && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      /^[\x20-\x7e]$/.test(event.key) ? event.key : null;
+  };
+  const clearDirectKey = (): void => { directKey = null; };
   const onInput = (event: Event): void => {
     const input = "inputType" in event ? event as InputEvent : null;
     const before = reflectedText;
@@ -56,14 +64,22 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const trusted = Boolean(event.isTrusted && matches && captured.isTrusted);
     const edit = matches ? getConfirmedReplacement({ before, after, selectionStart: captured.start,
       selectionEnd: captured.end, inputType, isComposing: composing, isTrusted: trusted }) : null;
+    const key = trusted && !composing && inputType === "insertText" && directKey !== null &&
+      input?.data === directKey && edit?.text === directKey ? directKey : null;
+    directKey = null;
     reflectedText = after;
     if (props.state.document) exportButton.update({ ...props.state.document, text: after });
-    options.onObservedEdit?.({ before, after, edit, inputType, isComposing: composing, isTrusted: trusted });
+    options.onObservedEdit?.({ before, after, edit, inputType, isComposing: composing, isTrusted: trusted,
+      ...(key ? { directKey: key } : {}) });
     props.onTextChange(after);
   };
   const onSave = (): void => props.onSave();
   textarea.addEventListener("input", onInput);
   textarea.addEventListener("beforeinput", onBeforeInput);
+  textarea.addEventListener("keydown", onKeyDown);
+  textarea.addEventListener("keyup", clearDirectKey);
+  textarea.addEventListener("blur", clearDirectKey);
+  textarea.addEventListener("compositionstart", clearDirectKey);
   saveButton.addEventListener("click", onSave);
 
   function update(nextProps: EditorViewProps): void {
@@ -89,6 +105,10 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     destroy(): void {
       textarea.removeEventListener("input", onInput);
       textarea.removeEventListener("beforeinput", onBeforeInput);
+      textarea.removeEventListener("keydown", onKeyDown);
+      textarea.removeEventListener("keyup", clearDirectKey);
+      textarea.removeEventListener("blur", clearDirectKey);
+      textarea.removeEventListener("compositionstart", clearDirectKey);
       saveButton.removeEventListener("click", onSave);
       exportButton.destroy();
       element.remove();

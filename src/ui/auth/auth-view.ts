@@ -7,7 +7,10 @@ export interface AuthService {
 }
 
 /** 認証情報の保持や認証処理は認証サービスに任せる。 */
-export function mountAuthView(root: HTMLElement, auth: AuthService): void {
+export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
+  onUserChange?: (user: AuthUser | null) => void;
+  canSignOut?: () => boolean;
+} = {}): void {
   const dom = root.ownerDocument;
   const status = dom.createElement("p");
   status.setAttribute("role", "status");
@@ -46,8 +49,13 @@ export function mountAuthView(root: HTMLElement, auth: AuthService): void {
   let creating = false;
   let busy = true;
   let user: AuthUser | null = null;
+  let reported: AuthUser | null | undefined;
 
   function render(): void {
+    if (reported !== user) {
+      reported = user;
+      options.onUserChange?.(user);
+    }
     area.hidden = user !== null;
     userArea.hidden = user === null;
     nameLabel.hidden = !creating;
@@ -94,7 +102,7 @@ export function mountAuthView(root: HTMLElement, auth: AuthService): void {
     })();
   });
   logout.addEventListener("click", () => {
-    if (busy) return;
+    if (busy || (options.canSignOut && !options.canSignOut())) return;
     busy = true;
     status.textContent = "ログアウトしています…";
     render();

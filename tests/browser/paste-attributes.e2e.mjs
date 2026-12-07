@@ -53,14 +53,40 @@ test("複数行の貼り付けで前後の属性を保つ", { timeout: 30000 }, 
       { type: "beforeinput", inputType: "insertFromPaste", trusted: true },
       { type: "input", inputType: "insertFromPaste", trusted: true },
     ]);
-    // 現在の試作は、直接入力らしいイベントでも入力元や速度を推測しない。
+    // 信頼済みのキー操作と一致する直接入力は識別し、貼り付け後の速度は不明。
     await page.keyboard.type("x");
     strictEqual(await field.inputValue(), "前一行目\n二行目x後");
     deepStrictEqual(await page.evaluate(() => window.current.spans), [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
       { start: 1, end: 8, kind: "pasted", speed: "unknown" },
-      { start: 8, end: 9, kind: "unknown", speed: "unknown" },
+      { start: 8, end: 9, kind: "typed", speed: "unknown" },
       { start: 9, end: 10, kind: "typed", speed: "slow" },
+    ]);
+    const modifier = process.platform === "darwin" ? "Meta" : "Control";
+    await page.keyboard.press(`${modifier}+z`);
+    strictEqual(await field.inputValue(), "前一行目\n二行目後");
+    await page.keyboard.press(`${modifier}+z`);
+    strictEqual(await field.inputValue(), "前後");
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [
+      { start: 0, end: 1, kind: "typed", speed: "fast" },
+      { start: 1, end: 2, kind: "typed", speed: "slow" },
+    ]);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    strictEqual(await field.inputValue(), "前一行目\n二行目後");
+    await field.evaluate(el => el.setSelectionRange(1, 8));
+    await page.keyboard.press("Backspace");
+    strictEqual(await field.inputValue(), "前後");
+    await page.keyboard.press(`${modifier}+z`);
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [
+      { start: 0, end: 1, kind: "typed", speed: "fast" },
+      { start: 1, end: 8, kind: "pasted", speed: "unknown" },
+      { start: 8, end: 9, kind: "typed", speed: "slow" },
+    ]);
+    await page.keyboard.press(`${modifier}+Shift+z`);
+    strictEqual(await field.inputValue(), "前後");
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [
+      { start: 0, end: 1, kind: "typed", speed: "fast" },
+      { start: 1, end: 2, kind: "typed", speed: "slow" },
     ]);
   } finally {
     if (browser) await browser.close();
