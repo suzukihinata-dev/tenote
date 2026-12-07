@@ -17,6 +17,7 @@ function setup() {
     async update(owner: string, document: TenoteDocument, version: string) { if (!stored || stored.owner !== owner || stored.deleted || stored.document.id !== document.id || String(stored.version) !== version) return null; stored = { owner, document, version: stored.version + 1, deleted: false }; return { document, version: String(stored.version) }; },
   };
   const recovery = {
+    async listDeleted(owner: string) { return stored && stored.owner === owner && stored.deleted ? [{ id: stored.document.id, title: stored.document.title, version: String(stored.version), deletedAt: "2026-12-07T00:00:00.000Z", expiresAt: "2027-01-06T00:00:00.000Z" }] : []; },
     async markDeleted(owner: string, id: string, version: string) { if (!stored || stored.owner !== owner || stored.document.id !== id || stored.deleted || String(stored.version) !== version) return null; stored.deleted = true; return String(++stored.version); },
     async restore(owner: string, id: string, version: string) { if (!stored || stored.owner !== owner || stored.document.id !== id || !stored.deleted || String(stored.version) !== version) return null; stored.deleted = false; return String(++stored.version); },
   };
@@ -41,6 +42,8 @@ test("認証済みの所有者による保存・競合・削除・復元と別�
   assert.equal((await send(tokenA, { action: "update", document: { ...doc, text: "別" }, version: "0" })).status, 200);
   assert.equal((await send(tokenA, { action: "update", document: doc, version: "0" })).status, 409);
   assert.equal((await send(tokenA, { action: "delete", id: "doc", version: "1" })).status, 200);
+  assert.equal((await (await send(tokenB, undefined, { path: "/api/documents?deleted=1" })).json()).documents.length, 0);
+  assert.equal((await (await send(tokenA, undefined, { path: "/api/documents?deleted=1" })).json()).documents.length, 1);
   assert.equal((await send(tokenA, undefined, { path: "/api/documents?id=doc" })).status, 404);
   assert.equal((await send(tokenA, { action: "restore", id: "doc", version: "2" })).status, 200);
   const result = await send(tokenA, undefined, { path: "/api/documents?id=doc" });

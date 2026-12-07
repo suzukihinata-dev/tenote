@@ -2,6 +2,7 @@ import { getCookie, hasValidCsrf, sessionName } from "../auth/http-prototype.ts"
 import { isDocument } from "../../src/core/validate-document.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 import type { VersionedDocument } from "./postgres-documents.ts";
+import type { DeletedDocument } from "../../src/contracts/recovery.ts";
 
 interface Documents {
   list(owner: string): Promise<VersionedDocument[]>;
@@ -10,6 +11,7 @@ interface Documents {
   update(owner: string, document: TenoteDocument, version: string): Promise<VersionedDocument | null>;
 }
 interface Recovery {
+  listDeleted(owner: string): Promise<DeletedDocument[]>;
   markDeleted(owner: string, id: string, version: string): Promise<string | null>;
   restore(owner: string, id: string, version: string): Promise<string | null>;
 }
@@ -59,6 +61,7 @@ export function createDocumentHttpHandler(deps: DocumentHttpDependencies): (requ
       if (!session || typeof session.userId !== "string" || !session.userId) return response(401, { error: "ログインしてください" });
       const owner = session.userId;
       if (request.method === "GET") {
+        if (url.search === "?deleted=1") return response(200, { documents: await deps.recovery.listDeleted(owner) });
         const ids = url.searchParams.getAll("id");
         if (Array.from(url.searchParams.keys()).some(key => key !== "id") || ids.length > 1 || (ids.length === 1 && !ids[0])) return response(400, { error: "入力を確認してください" });
         if (!ids.length) return response(200, { documents: await deps.documents.list(owner) });

@@ -8,6 +8,7 @@ import { mountAuthView, type AuthService } from "./auth/auth-view.ts";
 import { mountUsernameAuthPrototype } from "./auth/username-auth-prototype.ts";
 import { mountEditorSessionPrototype } from "./editor/editor-session-prototype.ts";
 import { DocumentWorkspace, type WorkspaceEditor, type WorkspaceEditorTools } from "./documents/document-workspace.ts";
+import { mountRecoveryView } from "./documents/recovery-view.ts";
 
 export interface AppOptions {
   auth?: AuthService;
@@ -35,14 +36,17 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       <section data-documents hidden aria-labelledby="document-title">
         <h2 id="document-title">文書</h2>
         <div data-workspace></div>
+        <div data-recovery></div>
       </section>
     </main>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
   const documents = root.querySelector<HTMLElement>("[data-documents]")!;
   const workspaceRoot = root.querySelector<HTMLElement>("[data-workspace]")!;
+  const recoveryRoot = root.querySelector<HTMLElement>("[data-recovery]")!;
   const dom = root.ownerDocument;
   const win = dom.defaultView;
   let workspace: DocumentWorkspace | null = null;
+  let recoveryView: { destroy(): void } | null = null;
   const confirmDiscard = (): boolean => Boolean(win?.confirm("保存されていない変更があります。破棄しますか？"));
   const createButton = (): HTMLButtonElement | null => workspaceRoot.querySelector<HTMLButtonElement>("[data-create]");
 
@@ -74,15 +78,17 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       confirmDiscard,
       headingLevel: "h3",
       ...(options.experimentalHttpTransport ? { storageExplanation: "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
+      recoveryAvailable: Boolean(options.experimentalHttpTransport),
       mountEditor: mountWorkspaceEditor,
     });
     workspace = instance;
+    if (repository instanceof HttpDocumentRepository) recoveryView = mountRecoveryView(recoveryRoot, repository, () => { void instance.refresh(); });
     void instance.refresh().then(() => {
       // 一覧が揃ってから、次に操作する「新しい文書」へフォーカスを移す。
       if (workspace === instance && focusNext) createButton()?.focus();
     });
   };
-  const closeWorkspace = (): void => { workspace?.destroy(); workspace = null; };
+  const closeWorkspace = (): void => { recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; };
   const canSignOut = (): boolean => !workspace || workspace.canClose() ||
     Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？"));
   if (options.experimentalHttpTransport) {

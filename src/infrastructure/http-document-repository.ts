@@ -3,6 +3,7 @@ import type { CheckedDeleteResult, CheckedDocumentRepository, CheckedSaveResult 
 import { sameDocument } from "../core/checked-document-repository.ts";
 import { cloneDocument } from "../core/clone-document.ts";
 import { isDocument } from "../core/validate-document.ts";
+import type { DeletedDocument, DocumentRecovery } from "../contracts/recovery.ts";
 
 export type DocumentTransport = (path: string, init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: string }) => Promise<Response>;
 type Baseline = { document: TenoteDocument; version: string };
@@ -21,7 +22,7 @@ function parseEntry(value: unknown): Baseline | null {
  * 同じ本文に異なる版を観測した場合は区別できないため、上書きせず競合にする。
  * ログアウト時にはこのインスタンスを破棄し、他アカウントと共有しないこと。
  */
-export class HttpDocumentRepository implements CheckedDocumentRepository {
+export class HttpDocumentRepository implements CheckedDocumentRepository, DocumentRecovery {
   private readonly transport: DocumentTransport;
   private readonly baselines = new Map<string, string | null>();
   private saturated = false;
@@ -111,6 +112,34 @@ export class HttpDocumentRepository implements CheckedDocumentRepository {
       if (!response.ok) return { ok: false, error: "unavailable" };
       const value: unknown = await response.json();
       if (!value || typeof value !== "object" || !("version" in value) || value.version !== String(BigInt(version) + 1n)) return { ok: false, error: "invalid_data" };
+      return { ok: true, value: undefined };
+    } catch { return { ok: false, error: "unavailable" }; }
+  }
+  async listDeleted(): Promise<Result<DeletedDocument[]>> {
+    try {
+      const result = await this.transport("/api/documents?deleted=1", { method: "GET" });
+      if (!result.ok) return { ok: false, error: "unavailable" };
+      const body: unknown = await result.json();
+      if (!body || typeof body !== "object" || !("documents" in body) || !Array.isArray(body.documents)) return { ok: false, error: "invalid_data" };
+      const values: unknown[] = body.documents;
+      if (!values.every(value => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+        const doc = value as Record<string, unknown>;
+        return typeof doc.id === "string" && doc.id.length > 0 && typeof doc.title === "string" && parseVersion(doc.version) &&
+          typeof doc.deletedAt === "string" && Number.isFinite(Date.parse(doc.deletedAt)) &&
+          typeof doc.expiresAt === "string" && Number.isFinite(Date.parse(doc.expiresAt));
+      })) return { ok: false, error: "invalid_data" };
+      return { ok: true, value: (values as DeletedDocument[]).map(({ id, title, version, deletedAt, expiresAt }) => ({ id, title, version, deletedAt, expiresAt })) };
+    } catch { return { ok: false, error: "unavailable" }; }
+  }
+  async restore(document: DeletedDocument): Promise<CheckedDeleteResult> {
+    if (!document || typeof document.id !== "string" || !document.id || !parseVersion(document.version) || BigInt(document.version) === maxVersion) return { ok: false, error: "invalid_data" };
+    try {
+      const result = await this.mutate({ action: "restore", id: document.id, version: document.version });
+      if (result.status === 409) return { ok: false, error: "conflict" };
+      if (!result.ok) return { ok: false, error: "unavailable" };
+      const body: unknown = await result.json();
+      if (!body || typeof body !== "object" || !("version" in body) || body.version !== String(BigInt(document.version) + 1n)) return { ok: false, error: "invalid_data" };
       return { ok: true, value: undefined };
     } catch { return { ok: false, error: "unavailable" }; }
   }

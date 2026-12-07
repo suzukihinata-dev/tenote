@@ -11,6 +11,7 @@ export interface DocumentListActions {
 export interface DocumentListOptions {
   /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
   headingLevel?: "h2" | "h3";
+  recoveryAvailable?: boolean;
 }
 
 /** 端末の時計と設定で表示する。並び順の判定には使わない。 */
@@ -100,7 +101,7 @@ export class DocumentList {
         item.append(updated);
         if (this.confirmingId === document.id) {
           const question = doc.createElement("p");
-          question.textContent = `「${name}」を削除しますか？ 削除後は復元できません。`;
+          question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
           item.append(question);
           const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
           confirm.dataset.confirmDelete = "";

@@ -24,6 +24,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
           const docs = get("fake-docs") ?? {};
           if (init.method === "GET") {
             if (path === "/api/documents") return response({ documents: Object.values(docs).filter(item => item.owner === user && !item.deleted).map(({ document, version }) => ({ document, version })) });
+            if (path === "/api/documents?deleted=1") return response({ documents: Object.values(docs).filter(item => item.owner === user && item.deleted).map(({ document, version }) => ({ id: document.id, title: document.title, version, deletedAt: "2026-12-07T00:00:00.000Z", expiresAt: "2027-01-06T00:00:00.000Z" })) });
             const id = new URL(path, location.href).searchParams.get("id");
             const found = docs[id];
             return found && found.owner === user && !found.deleted ? response({ document: found.document, version: found.version }) : response({}, 404);
@@ -35,13 +36,14 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
             if (found) return response({}, 409);
             docs[id] = { owner: user, document: input.document, version: "0", deleted: false };
           } else {
-            if (!found || found.owner !== user || found.deleted || found.version !== input.version) return response({}, 409);
+            if (!found || found.owner !== user || found.version !== input.version || (input.action === "restore" ? !found.deleted : found.deleted)) return response({}, 409);
             found.version = String(Number(found.version) + 1);
             if (input.action === "delete") found.deleted = true;
+            else if (input.action === "restore") found.deleted = false;
             else found.document = input.document;
           }
           set("fake-docs", docs);
-          return input.action === "delete" ? response({ version: docs[id].version }) : response({ document: docs[id].document, version: docs[id].version }, input.action === "create" ? 201 : 200);
+          return input.action === "delete" || input.action === "restore" ? response({ version: docs[id].version }) : response({ document: docs[id].document, version: docs[id].version }, input.action === "create" ? 201 : 200);
         };
         mountApp(document.querySelector("div"), { experimentalHttpTransport: transport });
       });
@@ -76,5 +78,14 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "ログアウト", exact: true }).click();
     await login("alice");
     await page.getByRole("button", { name: "文章", exact: true }).waitFor();
+    await page.getByRole("button", { name: "「文章」を削除" }).click();
+    await page.getByText("「文章」を削除しますか？ 削除後30日間は復元できます。").waitFor();
+    await page.getByRole("button", { name: "削除する" }).click();
+    await page.getByRole("button", { name: "文章", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "削除した文書を表示" }).click();
+    await page.getByRole("button", { name: "「文章」を復元" }).click();
+    await page.getByText(/文書を復元しました。復元した文書を編集する前に/).waitFor();
+    await page.getByRole("button", { name: "文章", exact: true }).click();
+    strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
   } finally { await close(); }
 });

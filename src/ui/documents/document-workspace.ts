@@ -29,6 +29,7 @@ export interface DocumentWorkspaceOptions {
   headingLevel?: "h2" | "h3";
   /** 試験用など、保存先が既定と異なる場合の説明。 */
   storageExplanation?: string;
+  recoveryAvailable?: boolean;
 }
 
 /** 保存先・文書一覧・編集画面を結び、未保存の変更と操作結果を管理する。 */
@@ -84,7 +85,7 @@ export class DocumentWorkspace {
       onOpen: (id) => { void this.open(id); },
       onDelete: (expected) => this.delete(expected),
       onRefresh: () => { void this.refresh(); },
-    }, { headingLevel: options.headingLevel });
+    }, { headingLevel: options.headingLevel, recoveryAvailable: options.recoveryAvailable });
     this.editorArea.hidden = true;
   }
 
