@@ -6,12 +6,23 @@ import { createInputSpeedTracker } from "../../core/input-speed.ts";
 import { createAttributeView } from "./attribute-view.ts";
 import { createEditorView } from "./editor-view.ts";
 
-/** 編集と履歴を結ぶ。変換中の文字は確定するまで文書に反映しない。 */
+export interface EditorSessionOptions {
+  now?: () => number;
+  /** 呼び出し側が用意した保存操作など。本文と入力欄の操作の直後に置く。 */
+  controls?: HTMLElement;
+  /** 編集内容を反映できなくなったときに呼ぶ。呼び出し側は保存を禁じる。 */
+  onRecovery?: () => void;
+}
+
+/**
+ * 編集と履歴を結ぶ。変換中の文字は確定するまで文書に反映しない。
+ * タイトルと本文を編集し、変更を文書全体で通知する。保存は呼び出し側が担う。
+ */
 export function mountEditorSessionPrototype(
   root: HTMLElement, initial: EditorState,
   onChange: (document: TenoteDocument) => void, onSave: () => void,
-  options: { now?: () => number } = {},
-): { update(state: EditorState): void; destroy(): void } {
+  options: EditorSessionOptions = {},
+): { update(state: EditorState): void; inRecovery(): boolean; destroy(): void } {
   let state = initial;
   let session = initial.document ? new EditOperationSession(initial.document) : null;
   let alive = true;
@@ -21,9 +32,21 @@ export function mountEditorSessionPrototype(
   let compositionCommittedText = "";
   const speed = createInputSpeedTracker();
   const now = options.now ?? (() => performance.now());
-  const error = root.ownerDocument.createElement("p");
+  const dom = root.ownerDocument;
+  const titleLabel = dom.createElement("label");
+  titleLabel.textContent = "タイトル";
+  const titleField = dom.createElement("input");
+  titleField.type = "text";
+  titleField.setAttribute("aria-label", "タイトル");
+  titleField.style.font = "inherit";
+  titleField.value = initial.document?.title ?? "";
+  // ラベルを入力欄の上に置く。
+  titleLabel.style.display = "grid";
+  titleLabel.style.gap = ".25rem";
+  titleLabel.append(titleField);
+  const error = dom.createElement("p");
   error.setAttribute("role", "status");
-  const display = root.ownerDocument.createElement("div");
+  const display = dom.createElement("div");
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
   const view = createEditorView(props(), { onObservedEdit(observation) {
     if (!alive || !session) return;
@@ -47,17 +70,34 @@ export function mountEditorSessionPrototype(
       enterRecovery();
     }
   } });
+  const onTitleInput = (): void => {
+    if (!alive || !session || recovery) return;
+    // タイトルは本文と属性の編集履歴に含めない。元に戻す・やり直しの対象にもしない。
+    session.rename(titleField.value);
+    const renamed = session.snapshot();
+    state = { ...state, document: renamed, isDirty: true };
+    view.update(props());
+    onChange(renamed);
+  };
+  titleField.addEventListener("input", onTitleInput);
+  // タイトルは本文の上に、呼び出し側が用意した保存操作は本文と入力欄の操作の下に置き、同じ枠にまとめる。
+  view.element.prepend(titleLabel);
+  if (options.controls) view.element.append(options.controls);
   root.replaceChildren(view.element, error, display);
 
   function render(): void {
+    const current = state.document;
+    // 同じ値を再代入すると入力中の変換やカーソルを妨げるため、変わったときだけ合わせる。
+    if (current && titleField.value !== current.title) titleField.value = current.title;
     view.update(props());
-    display.replaceChildren(...(state.document ? [createAttributeView(state.document)] : []));
+    display.replaceChildren(...(current ? [createAttributeView(current)] : []));
   }
   function enterRecovery(): void {
     recovery = true;
     error.textContent = "編集内容を反映できませんでした。入力欄の本文をコピーしてください。";
     const save = view.element.querySelector<HTMLButtonElement>("button");
     if (save) save.disabled = true;
+    options.onRecovery?.();
   }
   function history(redo: boolean): void {
     if (!alive || !session || recovery || composition) return;
@@ -115,6 +155,12 @@ export function mountEditorSessionPrototype(
     compositionTimer = setTimeout(finishComposition, 0);
   };
   const onKeyDown = (event: KeyboardEvent): void => {
+    // 確定の直後に別のキー操作が来たら、確定を先に反映してから次の入力を扱う。
+    // 待っている間の入力は確定文字に含まれ、直接入力として扱われなくなる。
+    if (composition !== null && compositionTimer !== null && event.isTrusted && !event.isComposing) {
+      clearTimeout(compositionTimer);
+      finishComposition();
+    }
     if (recovery || composition || event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) return;
     const key = event.key.toLowerCase();
     if (key !== "z" && !(key === "y" && !event.metaKey)) return;
@@ -142,16 +188,18 @@ export function mountEditorSessionPrototype(
       const doc = next.document;
       if (!doc) session = null;
       else if (!current || current.id !== doc.id || current.text !== doc.text ||
-        current.title !== doc.title || JSON.stringify(current.spans) !== JSON.stringify(doc.spans)) {
+        JSON.stringify(current.spans) !== JSON.stringify(doc.spans)) {
         session = new EditOperationSession(doc);
         speed.reset();
-      }
+      } else if (current.title !== doc.title) session?.rename(doc.title);
       state = next;
       render();
     },
+    inRecovery(): boolean { return recovery; },
     destroy(): void {
       alive = false;
       if (compositionTimer !== null) clearTimeout(compositionTimer);
+      titleField.removeEventListener("input", onTitleInput);
       input.removeEventListener("keydown", onKeyDown, true);
       input.removeEventListener("beforeinput", onBeforeInput, true);
       input.removeEventListener("compositionstart", onCompositionStart, true);

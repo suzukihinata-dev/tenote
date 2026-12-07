@@ -56,6 +56,21 @@ test("ブラウザの変換操作を自動実行し確定・取消しを確認�
       { start: 0, end: 1, kind: "typed", speed: "fast" },
       { start: 1, end: 2, kind: "unknown", speed: "unknown" },
     ]);
+    // 確定の直後に続けて入力した文字は、確定文字に含めず直接入力として扱う。
+    await page.getByRole("button", { name: "初期状態に戻す" }).click();
+    await field.focus();
+    await field.evaluate(el => el.setSelectionRange(1, 1));
+    await set("きょう");
+    await protocol.send("Input.insertText", { text: "今日" });
+    await page.keyboard.type("x");
+    strictEqual(await field.inputValue(), "前今日x後");
+    await page.waitForFunction(() => JSON.parse(document.querySelector("#result").textContent).text === "前今日x後");
+    deepStrictEqual(JSON.parse(await page.locator("#result").textContent()).spans, [
+      { start: 0, end: 1, kind: "typed", speed: "fast" },
+      { start: 1, end: 3, kind: "unknown", speed: "unknown" },
+      { start: 3, end: 4, kind: "typed", speed: "unknown" },
+      { start: 4, end: 5, kind: "pasted", speed: "unknown" },
+    ]);
   } finally {
     if (browser) await browser.close();
     await server.close();

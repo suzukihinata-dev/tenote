@@ -23,7 +23,7 @@
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。
 
-`REQUIREMENTS.md` は草案。Neon 保存、手動保存、共有、詳細な操作履歴の非保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を初期方針とする。認証・アクセス制御の詳細や復旧の運用などは引き続き検討する。
+`REQUIREMENTS.md` は草案。Neon 保存、手動保存、共有、詳細な操作履歴の非保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を初期方針とする。認証・アクセス制御の詳細や復旧の運用などは引き続き検討する。2026-12-07 から、Neon 保存の設計が決まるまでの間、アプリ本体は暫定でブラウザ内 (IndexedDB) に文書を保存する。
 
 親Issue：[要件と設計方針](https://github.com/suzukihinata-dev/tenote/issues/1)・[文書の作成と編集](https://github.com/suzukihinata-dev/tenote/issues/2)・[入力の特徴の表示](https://github.com/suzukihinata-dev/tenote/issues/3)・[文書の保存と管理](https://github.com/suzukihinata-dev/tenote/issues/4)・[操作性とデータ保護](https://github.com/suzukihinata-dev/tenote/issues/5)・[動作と性能の検証](https://github.com/suzukihinata-dev/tenote/issues/6)。各タスクは対応するサブIssueへリンクしている。
 
@@ -43,31 +43,18 @@
 - [ ] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
   - 対応要件：FR-03。完了条件：変換、候補変更、確定、取り消しで本文と入力属性の対応が崩れない。R1-008 の決定に従う。
   - 状況：変換中の状態と確定・取消しを分離し、ブラウザの自動変換操作で確認。OS の日本語入力エンジンでの検証は未実施。
-- [ ] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
-  - 対応要件：FR-11。完了条件：保存後に再読み込みして、本文と各範囲の表示を復元できる。R1-006、R1-011 の決定に従う。
-  - 状況：IndexedDB の保存部品と文書管理への接続を追加。2タブの無通知上書きに対し、条件付き保存・競合通知と、属性を含む別文書への退避を追加。[確認結果](CONCURRENCY-EXPLORATION.md) を参照。実際の編集画面との接続・表示の復元、他方の変更との統合機能は未完了。
-- [ ] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))
-  - 対応要件：FR-12。完了条件：2件の文書を保存し、指定した文書を識別して開き、編集を続けられる。
-  - 状況：一覧と文書選択を保存先に接続。実ブラウザの仮入力欄で2件の保存と再編集を確認。実際の編集画面との接続は未完了。
-- [ ] R1-026 保存結果の通知と失敗時の再試行を実装する @suzukihinata-dev ([#28](https://github.com/suzukihinata-dev/tenote/issues/28))
-  - 対応要件：FR-13。完了条件：保存の成功・失敗を区別して表示し、失敗時に再試行できる。
-  - 状況：保存結果・再試行と保存中の追加編集を扱う状態管理と通知を文書管理に接続。競合した編集を別文書として保存する操作も追加。実ブラウザの仮入力欄で確認済み。実際の編集画面との接続は未完了。
-- [ ] R1-027 確認付きの文書削除を実装する @suzukihinata-dev ([#29](https://github.com/suzukihinata-dev/tenote/issues/29))
-  - 対応要件：FR-14。完了条件：削除対象を確認して取り消せるほか、削除確定後は対象が一覧から消える。
-  - 状況：削除確認・取り消し・失敗後の再試行を一覧部品に実装し、保存先に接続。別タブで更新された文書の削除を防ぎ、一覧再読み込みを案内。実ブラウザの仮画面で確認済み。アプリ本体への統合は未完了。
-- [ ] R1-028 基本操作のキーボード対応を実装する @suzukihinata-dev ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
-  - 完了条件：文書の作成、編集、保存、削除と表示の確認をキーボードで行える。
-  - 状況：保存・削除以外の操作は R1-035 として切り出して対応。保存と削除はアプリ本体で未実装のため、R1-024・R1-027 の本体統合後に確認する。
 - [ ] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
   - 完了条件：R1-011 で決めたアクセス制御・保護・説明を実装し、確認結果を記録する。
   - 状況：既存の端末内保存向け説明は試作のみ。Neon 保存に応じた説明と保護の実装が必要。
 
 ### 検証
 
-- [ ] R1-030 対応環境で基本操作と入力方式を確認する @KMC-Y-Kimura ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
+- [ ] R1-030 対応環境で基本操作と入力方式を確認する @suzukihinata-dev ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
   - 完了条件：R1-010 の対象環境で日本語入力、編集、貼り付け、保存を確認し、結果と未確認環境を記録する。
+  - 状況：自動操作で確認した範囲と未確認の環境を [対応環境での確認](ENVIRONMENT-VERIFICATION.md) に記録。OS の日本語入力エンジンによる実機確認は利用者の確認待ち。
 - [ ] R1-031 編集時の性能を測定する @suzukihinata-dev ([#33](https://github.com/suzukihinata-dev/tenote/issues/33))
   - 完了条件：R1-010 で定めた条件で測定し、結果と目標の達否を記録する。未達の場合は対応をタスク化する。
   - 状況：画面描画を含まない内部処理の探索的な測定と複製処理の改善を実施。条件・結果と限界は [性能確認メモ](PERFORMANCE-EXPLORATION.md) に記録。R1-010 決定後の正式測定は未実施。
 - [ ] R1-032 要件定義書の受け入れ確認を実施する @suzukihinata-dev ([#34](https://github.com/suzukihinata-dev/tenote/issues/34))
   - 完了条件：要件の未決定事項を確認条件に反映し、作成から編集、表示、保存・再読み込み、保存失敗、削除まで確認して結果を記録する。
+  - 状況：暫定の保存先と模擬した変換で流れの1〜5を確認し [受け入れ確認の記録](ACCEPTANCE-CHECK.md) に記録。実機での日本語入力の確認 (R1-030) が済んだ後に完了する。

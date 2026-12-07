@@ -8,13 +8,25 @@ import { DocumentList } from "./document-list.ts";
 export interface WorkspaceEditor {
   update(state: EditorState): void;
   destroy(): void;
+  /** 保存できるかどうか。編集内容を反映できなくなった編集画面は false を返し、保存を禁じる。 */
+  canSave?(): boolean;
+}
+
+/** 文書管理が編集画面に渡す部品と通知。 */
+export interface WorkspaceEditorTools {
+  /** 保存ボタンと保存状態をまとめた要素。編集画面は本文の近くへ配置してよい。配置しなければ編集画面の前に置かれたままになる。 */
+  controls: HTMLElement;
+  /** 編集画面の保存可否が変わったときに呼ぶ。文書管理が保存ボタンの状態を更新する。 */
+  saveabilityChanged(): void;
 }
 
 export interface DocumentWorkspaceOptions {
-  mountEditor(root: HTMLElement, state: EditorState, onChange: (document: TenoteDocument) => void): WorkspaceEditor;
+  mountEditor(root: HTMLElement, state: EditorState, onChange: (document: TenoteDocument) => void, tools: WorkspaceEditorTools): WorkspaceEditor;
   confirmDiscard(): boolean;
   createId(): string;
   now(): string;
+  /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
+  headingLevel?: "h2" | "h3";
 }
 
 /** 保存先・文書一覧・編集画面を結び、未保存の変更と操作結果を管理する。 */
@@ -29,6 +41,7 @@ export class DocumentWorkspace {
   private readonly retryList: HTMLButtonElement;
   private readonly list: DocumentList;
   private editor: WorkspaceEditor | null = null;
+  private saveShortcut: ((event: KeyboardEvent) => void) | null = null;
   private loading = false;
   private saving = false;
   private saveConflict = false;
@@ -53,7 +66,7 @@ export class DocumentWorkspace {
     root.ownerDocument.defaultView?.addEventListener("beforeunload", this.beforeUnload);
     const dom = root.ownerDocument;
     const explanation = dom.createElement("p");
-    explanation.textContent = "文書はこのブラウザ内に保存されます。共有端末では他の利用者が読める場合があります。ブラウザのデータ削除や端末の故障により失われることがあります。";
+    explanation.textContent = "保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます。サーバーへの保存はまだありません。共有端末では他の利用者が読める場合があります。ブラウザのデータ削除や端末の故障により失われることがあるため、失って困る文書は「テキストを書き出す」で手元に残してください。";
     this.listRoot = dom.createElement("div");
     this.editorArea = dom.createElement("section");
     this.status = dom.createElement("p");
@@ -69,7 +82,7 @@ export class DocumentWorkspace {
       onOpen: (id) => { void this.open(id); },
       onDelete: (expected) => this.delete(expected),
       onRefresh: () => { void this.refresh(); },
-    });
+    }, { headingLevel: options.headingLevel });
     this.editorArea.hidden = true;
   }
 
@@ -83,7 +96,8 @@ export class DocumentWorkspace {
     const result = await this.call(() => this.repository.list());
     if (this.disposed || revision !== this.listRevision) return;
     if (result.ok) {
-      this.list.setDocuments(result.value);
+      // 更新が新しい順に並べる。保存先が返す順序は ID 次第で一定しない。
+      this.list.setDocuments([...result.value].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
       if (!this.retryList.hidden) this.status.textContent = "";
       this.retryList.hidden = true;
     } else {
@@ -94,11 +108,27 @@ export class DocumentWorkspace {
 
   destroy(): void {
     this.disposed = true;
-    this.editorGeneration++;
     this.root.ownerDocument.defaultView?.removeEventListener("beforeunload", this.beforeUnload);
+    this.closeEditor();
+    this.root.replaceChildren();
+  }
+
+  /** 画面やアカウントを閉じられるか。未保存の変更がある間と、保存・削除の進行中は閉じられない。 */
+  canClose(): boolean {
+    return !this.saving && !this.deleting && !this.session.snapshot().isDirty;
+  }
+
+  /** 編集画面と保存操作を閉じる。 */
+  private closeEditor(): void {
+    this.editorGeneration++;
     this.editor?.destroy();
     this.editor = null;
-    this.root.replaceChildren();
+    this.editorArea.replaceChildren();
+    this.editorArea.hidden = true;
+    if (this.saveShortcut !== null) {
+      this.editorArea.removeEventListener("keydown", this.saveShortcut);
+      this.saveShortcut = null;
+    }
   }
 
   private canLeave(): boolean {
@@ -151,11 +181,7 @@ export class DocumentWorkspace {
         this.saveConflict = false;
         this.status.textContent = "保存されていた文書を削除しました。削除中の編集は未保存です。";
       } else {
-        this.editorGeneration++;
-        this.editor?.destroy();
-        this.editor = null;
-        this.editorArea.replaceChildren();
-        this.editorArea.hidden = true;
+        this.closeEditor();
         this.session.clear();
         this.status.textContent = "文書を削除しました。";
       }
@@ -172,10 +198,14 @@ export class DocumentWorkspace {
     this.editorArea.hidden = false;
     const dom = this.root.ownerDocument;
     const editorRoot = dom.createElement("div");
+    const controls = dom.createElement("div");
+    controls.dataset.editorControls = "";
     const save = dom.createElement("button");
     save.type = "button";
     save.dataset.save = "";
     save.textContent = "保存";
+    save.title = "保存 (⌘S / Ctrl+S)";
+    save.setAttribute("aria-keyshortcuts", "Meta+S Control+S");
     save.addEventListener("click", () => { void this.save(); });
     const saveCopy = dom.createElement("button");
     saveCopy.type = "button";
@@ -186,12 +216,23 @@ export class DocumentWorkspace {
     const state = dom.createElement("p");
     state.dataset.saveStatus = "";
     state.setAttribute("role", "status");
-    this.editorArea.append(editorRoot, save, saveCopy, state);
+    controls.append(save, saveCopy, state);
+    this.editorArea.append(controls, editorRoot);
+    this.saveShortcut = (event) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey)) return;
+      if (event.key.toLowerCase() !== "s") return;
+      event.preventDefault();
+      void this.save();
+    };
+    this.editorArea.addEventListener("keydown", this.saveShortcut);
     this.editor = this.options.mountEditor(editorRoot, this.session.snapshot(), (document) => {
       if (this.disposed || generation !== this.editorGeneration) return;
       this.editVersion++;
       this.session.update({ ...document, updatedAt: this.options.now() });
       this.updateEditorState();
+    }, {
+      controls,
+      saveabilityChanged: () => { if (generation === this.editorGeneration) this.updateEditorState(); },
     });
     this.status.textContent = "";
     this.updateEditorState();
@@ -203,11 +244,12 @@ export class DocumentWorkspace {
     const status = this.editorArea.querySelector<HTMLElement>("[data-save-status]");
     if (!status) return;
     const save = this.editorArea.querySelector<HTMLButtonElement>("[data-save]");
-    if (save) save.disabled = this.saving || this.deleting;
+    // 編集内容を反映できなくなった編集画面からは保存させない。
+    if (save) save.disabled = this.saving || this.deleting || this.editor?.canSave?.() === false;
     const copy = this.editorArea.querySelector<HTMLButtonElement>("[data-save-copy]");
     if (copy) {
       copy.hidden = !this.saveConflict;
-      copy.disabled = this.saving || this.deleting;
+      copy.disabled = this.saving || this.deleting || this.editor?.canSave?.() === false;
     }
     status.textContent = state.saveStatus === "saving" ? "保存中…" : this.saveConflict ?
       "別の場所で文書が変更または削除されたため保存できません。編集内容は未保存です。別の文書として保存するか、内容を控えて開き直してください。" :
@@ -216,7 +258,10 @@ export class DocumentWorkspace {
   }
 
   private async save(): Promise<void> {
-    if (this.saving || this.deleting) return;
+    if (this.saving || this.deleting || this.editor?.canSave?.() === false) return;
+    const save = this.editorArea.querySelector<HTMLButtonElement>("[data-save]");
+    // 保存中はボタンを無効にするため、フォーカスが外れたら保存後にボタンへ戻す。
+    const refocus = save !== null && this.root.ownerDocument.activeElement === save;
     this.saving = true;
     const pending = this.session.save();
     this.updateEditorState();
@@ -226,10 +271,11 @@ export class DocumentWorkspace {
     this.saveConflict = !result.ok && result.error === "conflict";
     this.updateEditorState();
     if (result.ok) await this.refresh();
+    if (!this.disposed && refocus && this.root.ownerDocument.activeElement === this.root.ownerDocument.body) save?.focus();
   }
 
   private async saveCopy(): Promise<void> {
-    if (!this.saveConflict || this.saving || this.deleting) return;
+    if (!this.saveConflict || this.saving || this.deleting || this.editor?.canSave?.() === false) return;
     const version = this.editVersion;
     let id: string;
     let updatedAt: string;

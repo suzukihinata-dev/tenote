@@ -45,6 +45,9 @@ export class EditOperationSession {
     return this.history.snapshot();
   }
 
+  /** タイトルを変える。本文と属性の編集履歴は保たれ、元に戻す・やり直しでもタイトルは変わらない。 */
+  rename(title: string): void { this.history.rename(title); }
+
   undo(): TenoteDocument | null { return this.history.undo(); }
   redo(): TenoteDocument | null { return this.history.redo(); }
 }

@@ -66,7 +66,7 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
     for (const control of [name, email, password, submit, toggle, logout]) control.disabled = busy;
     if (user) {
       const info = dom.createElement("p");
-      info.textContent = `${user.email} でログイン中です。文書の保存機能は準備中です。`;
+      info.textContent = `${user.email} でログイン中です。`;
       userArea.replaceChildren(info, logout);
     } else userArea.replaceChildren();
   }
