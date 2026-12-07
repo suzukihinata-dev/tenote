@@ -42,6 +42,8 @@
 
 - [ ] R1-036 Neon の所有者別文書保存と競合制御を実装する @suzukihinata-dev ([#62](https://github.com/suzukihinata-dev/tenote/issues/62))
   - 本文・属性の保存、一覧、取得、削除と復元を認証・画面に接続し、所有者以外の拒否と競合を実環境で検証する。R1-006、R1-011 に従う。
+- [ ] R1-037 閲覧用 URL による文書共有を実装する @suzukihinata-dev ([#63](https://github.com/suzukihinata-dev/tenote/issues/63))
+  - 固定版・最新版の作成、閲覧、所有者による停止を実装し、削除・復元時と権限の動作を実環境で検証する。
 
 - [ ] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
   - 対応要件：FR-03。完了条件：変換、候補変更、確定、取り消しで本文と入力属性の対応が崩れない。R1-008 の決定に従う。
