@@ -24,7 +24,7 @@ export interface AuthHttpDependencies {
   sessionTtlMs: number;
 }
 
-const sessionName = "__Host-tenote-session";
+export const sessionName = "__Host-tenote-session";
 const csrfName = "__Host-tenote-csrf";
 const cookieAttrs = "; Path=/; Secure; HttpOnly; SameSite=Strict";
 const maxBodyBytes = 4096;
@@ -37,7 +37,7 @@ function makeResponse(status: number, value: object | null, cookie?: string): Re
   return new Response(value === null ? null : JSON.stringify(value), { status, headers });
 }
 
-function getCookie(request: Request, name: string): string | null {
+export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("cookie") ?? "";
   if (header.length > 8192) return null;
   const matches: string[] = [];
@@ -55,7 +55,7 @@ function validToken(value: string | null): value is string {
   return decoded.length === 32 && decoded.toString("base64url") === value;
 }
 
-function hasValidCsrf(request: Request): boolean {
+export function hasValidCsrf(request: Request): boolean {
   const cookie = getCookie(request, csrfName);
   const header = request.headers.get("x-csrf-token");
   if (!validToken(cookie) || !validToken(header)) return false;
