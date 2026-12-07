@@ -8,13 +8,16 @@
     "build": "tsc --noEmit && vite build",
     "test": "tsc --noEmit --project tsconfig.tests.json && node --experimental-strip-types --test tests/*.test.ts",
     "test:browser": "node --test --test-concurrency=1 tests/browser/*.e2e.mjs",
+    "test:postgres": "node --experimental-strip-types --test tests/integration/*.test.ts",
     "measure:core": "node --experimental-strip-types scripts/measure-edit-core.ts",
     "verify:ime": "node scripts/verify-japanese-input.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
+    "pg": "^8.23.1",
     "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

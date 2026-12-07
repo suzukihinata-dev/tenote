@@ -47,3 +47,15 @@ Node.js 22.12 以降と npm を使用する。`npm ci` で依存関係を入れ�
 3. プルリクエストで担当 Issue と確認結果を示す。統合担当は両方の変更を取り込んだ後にビルド、テスト、対象環境での動作確認を行う。
 
 GitHub のサブ Issue は作業のまとまりであり、依存順序は各 Issue 本文の「前提となる作業」を参照する。利用者の訂正により、共同担当者の要件定義と入力速度の暫定案を優先する。IndexedDB の保存部品と検証画面は以前の端末内保存案の試作で、2026-12-07 に利用者の決定でアプリ本体へ暫定接続した。Neon 保存・認証・外部送信時の保護は未実装。
+
+## ローカル PostgreSQL による文書保存の結合テスト
+
+`npm run test:postgres` は、ローカルの `tenote_test` データベースに毎回ランダムなスキーマを作成して候補スキーマと実 SQL を検証し、終了時にそのスキーマを削除する。接続先は `localhost` / `127.0.0.1` / `::1` の `tenote_test` に限定する。既存データを使わず、専用の一時コンテナで実行する。
+
+```sh
+docker run --rm -d --name tenote-pg-test -e POSTGRES_PASSWORD=tenote-test -e POSTGRES_DB=tenote_test -p 127.0.0.1:55432:5432 postgres:16
+TENOTE_TEST_DATABASE_URL=postgresql://postgres:tenote-test@127.0.0.1:55432/tenote_test npm run test:postgres
+docker stop tenote-pg-test
+```
+
+初回はコンテナの準備が整うまで待つ。ポートが使用中なら未使用のローカルポートに変更する。2026-12-07、PostgreSQL 16 の一時コンテナで所有者分離、2接続による同時保存、論理削除、復元、720時間経過後の復元拒否を確認した。この結果は Neon や実際の認証・HTTP・ブラウザを通した確認ではない。削除後ちょうど720時間の厳密な同時刻境界、期限後の物理削除、障害時の復旧は未確認。
