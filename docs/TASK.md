@@ -45,18 +45,18 @@
 
 - [ ] R1-014 開発・実行環境を準備する @suzukihinata-dev ([#16](https://github.com/suzukihinata-dev/tenote/issues/16))
   - 完了条件：採用した技術でアプリを起動でき、開発手順と確認方法を記載する。
-- [ ] R1-015 文書の新規作成と本文入力を実装する @KMC-Y-Kimura ([#17](https://github.com/suzukihinata-dev/tenote/issues/17))
+- [ ] R1-015 文書の新規作成と本文入力を実装する @KMC-Y-Kimura @suzukihinata-dev ([#17](https://github.com/suzukihinata-dev/tenote/issues/17))
   - 対応要件：FR-01。完了条件：新規文書に日本語と英数字を入力できる。
-- [ ] R1-016 本文の基本編集を実装する @KMC-Y-Kimura ([#18](https://github.com/suzukihinata-dev/tenote/issues/18))
+- [ ] R1-016 本文の基本編集を実装する @KMC-Y-Kimura @suzukihinata-dev ([#18](https://github.com/suzukihinata-dev/tenote/issues/18))
   - 対応要件：FR-02。完了条件：カーソル移動、範囲選択、挿入、削除、改行ができ、操作後の本文が一致する。
-- [ ] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
+- [ ] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
   - 対応要件：FR-03。完了条件：変換、候補変更、確定、取り消しで本文と入力属性の対応が崩れない。R1-008 の決定に従う。
-- [ ] R1-018 貼り付け範囲の識別と表示を実装する @KMC-Y-Kimura ([#20](https://github.com/suzukihinata-dev/tenote/issues/20))
+- [ ] R1-018 貼り付け範囲の識別と表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#20](https://github.com/suzukihinata-dev/tenote/issues/20))
   - 対応要件：FR-04、FR-07。完了条件：文中に複数行を貼り付けた際、貼り付け範囲を直接入力と区別できる。
 - [ ] R1-019 元に戻す・やり直す操作に入力属性を対応させる @suzukihinata-dev ([#21](https://github.com/suzukihinata-dev/tenote/issues/21))
   - 対応要件：FR-05。完了条件：入力、貼り付け、削除の各操作を元に戻し、やり直した際に本文と属性が対応する。
   - 状況：本文・属性を一体として保持する編集履歴を追加し、単体テスト済み。編集画面との接続は未完了。
-- [ ] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
+- [ ] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
   - 対応要件：FR-06。完了条件：R1-007 で決めた区分の境界とその前後で、定義どおりの表示になる。
 - [ ] R1-021 入力速度や入力元が不明な範囲の表示を実装する @KMC-Y-Kimura ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
   - 対応要件：FR-08。完了条件：測定値や入力元を取得できない場合に、推測せず定義済みの不明表示にする。
