@@ -30,6 +30,8 @@ test("ログイン・ログアウトで認証状態を切り替え、パスワ�
   await window.happyDOM.waitUntilComplete();
   strictEqual(root.textContent?.includes("ログアウトしました"), true);
   strictEqual((root.querySelector("form")!.parentElement as HappyHTMLElement).hidden, false);
+  // 押したログアウトボタンが消えるため、キーボードで操作を続けられるようログイン欄の最初の入力欄へフォーカスを移す。
+  strictEqual(window.document.activeElement, root.querySelector('input[type="email"]'));
   await window.happyDOM.close();
 });
 

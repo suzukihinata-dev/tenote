@@ -26,13 +26,16 @@ export function mountApp(root: HTMLElement, options: { auth?: AuthService } = {}
   const win = dom.defaultView;
   let editor: ReturnType<typeof mountEditorSessionPrototype> | null = null;
   const confirmDiscard = (): boolean => !editor || Boolean(win?.confirm("編集中の文書は保存されていません。内容を破棄しますか？"));
-  root.querySelector<HTMLButtonElement>("[data-create]")!.addEventListener("click", () => {
+  const create = root.querySelector<HTMLButtonElement>("[data-create]")!;
+  create.addEventListener("click", () => {
     if (!confirmDiscard()) return;
     editor?.destroy();
     const document = { id: crypto.randomUUID(), title: "", text: "", spans: [], updatedAt: new Date().toISOString() };
     editor = mountEditorSessionPrototype(editorArea, { document, isDirty: false, saveStatus: "idle" }, () => {}, () => {});
     const save = editorArea.querySelector<HTMLButtonElement>("button");
     if (save) save.hidden = true;
+    // 作成したらすぐ本文を入力できるよう、キーボードのフォーカスを本文へ移す。
+    editorArea.querySelector<HTMLTextAreaElement>("textarea")?.focus();
   });
   win?.addEventListener("beforeunload", event => {
     if (editor) { event.preventDefault(); event.returnValue = ""; }
@@ -46,6 +49,8 @@ export function mountApp(root: HTMLElement, options: { auth?: AuthService } = {}
     canSignOut: confirmDiscard,
     onUserChange(user) {
       documents.hidden = !user;
+      // ログイン欄で操作してログインした場合は、ログイン欄が隠れる前に次の操作場所へフォーカスを移す。
+      if (user && area.contains(dom.activeElement)) create.focus();
       if (!user) { editor?.destroy(); editor = null; }
     },
   }); }
