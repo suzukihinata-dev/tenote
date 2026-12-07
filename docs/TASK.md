@@ -23,7 +23,7 @@
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。
 
-`REQUIREMENTS.md` は草案。利用者の訂正により共同担当者の変更を優先し、Neon 保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を前提とする。保存期間、認証、共有、詳細履歴など未決定の事項は引き続き検討する。
+`REQUIREMENTS.md` は草案。Neon 保存、手動保存、共有、詳細な操作履歴の非保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を初期方針とする。認証・アクセス制御の詳細や復旧の運用などは引き続き検討する。
 
 親Issue：[要件と設計方針](https://github.com/suzukihinata-dev/tenote/issues/1)・[文書の作成と編集](https://github.com/suzukihinata-dev/tenote/issues/2)・[入力の特徴の表示](https://github.com/suzukihinata-dev/tenote/issues/3)・[文書の保存と管理](https://github.com/suzukihinata-dev/tenote/issues/4)・[操作性とデータ保護](https://github.com/suzukihinata-dev/tenote/issues/5)・[動作と性能の検証](https://github.com/suzukihinata-dev/tenote/issues/6)。各タスクは対応するサブIssueへリンクしている。
 
@@ -31,25 +31,18 @@
 
 ### 要件の検討・決定
 
-- [ ] R1-005 初期版の利用目的と対象範囲を決める @KMC-Y-Kimura @suzukihinata-dev ([#7](https://github.com/suzukihinata-dev/tenote/issues/7))
-  - 完了条件：個人利用と他者への共有・提示の優先順位、初期版に含める機能を要件定義書に記載する。
 - [ ] R1-006 文書の保存と復旧の方針を決める @suzukihinata-dev ([#8](https://github.com/suzukihinata-dev/tenote/issues/8))
   - 完了条件：文書数、保存先、保存期間、保存操作・自動保存、障害時の復旧範囲、削除後の復旧可否、アカウント・端末間同期の要否を記載する。
-  - 状況：Neon 保存を前提とする。保存期間、保存操作、復旧、認証と同期は未決定。
+  - 状況：Neon・手動保存・削除後30日の復旧が初期方針。認証・同期・復旧の詳細は未決定。
 - [ ] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
   - 完了条件：日本語変換、貼り付け、音声入力などを対象環境で検証し、測定不能・入力元不明の場合を含めた扱いを記載する。
+  - 状況：初期方針と日本語変換の一部の観測を [記録](INPUT-METHOD-OBSERVATION.md)。取消し・貼り付け・音声入力の実機確認が残る。
 - [ ] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
   - 完了条件：表示用の属性と詳細履歴を区別し、収集する場合の目的、粒度、保存期間、説明、削除方法を記載する。
-  - 状況：利用者の訂正により共同担当者の未決定の方針を優先するため、以前の決定を再検討する。
-- [ ] R1-010 対応環境と性能目標を決める @KMC-Y-Kimura @suzukihinata-dev ([#12](https://github.com/suzukihinata-dev/tenote/issues/12))
-  - 完了条件：対象ブラウザ・端末・入力方式と、対象文字数・測定端末・許容遅延を含む性能の測定条件と目標値を記載する。
+  - 状況：要件定義書には詳細な操作履歴を保存・再生しない方針がある。Issue とタスクの完了確認は未実施。
 - [ ] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
   - 完了条件：保存する項目、外部送信の有無、必要なアクセス制御、通信・保存時の保護、利用者への説明を保存方式に応じて定義する。
   - 状況：Neon 保存に合わせ、外部送信、認証、アクセス制御と保護を再設計する必要がある。
-- [ ] R1-012 共有・証明に必要な信頼性を検討する @KMC-Y-Kimura @suzukihinata-dev ([#14](https://github.com/suzukihinata-dev/tenote/issues/14))
-  - 完了条件：共有・提示、本人確認、改ざん検知の要否と初期版の範囲を整理する。共有を採用する場合は公開範囲、閲覧権限、停止、共有後の扱いを定義する。
-- [ ] R1-013 書き出し機能の要否を決める @KMC-Y-Kimura @suzukihinata-dev ([#15](https://github.com/suzukihinata-dev/tenote/issues/15))
-  - 完了条件：初期版での採否を記録し、採用する場合は対象形式と入力属性の扱いを定義する。
 
 ### 初期版の実装候補
 
