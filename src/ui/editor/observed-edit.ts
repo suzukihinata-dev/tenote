@@ -31,7 +31,7 @@ export function getConfirmedReplacement(edit: ObservedEdit): ConfirmedReplacemen
     return null;
   }
   const insertion = edit.inputType === "insertText" || edit.inputType === "insertFromPaste" ||
-    edit.inputType === "insertCompositionText";
+    edit.inputType === "insertCompositionText" || edit.inputType === "insertLineBreak" || edit.inputType === "insertParagraph";
   const isDeletion = edit.inputType === "deleteContentBackward" || edit.inputType === "deleteContentForward";
   if (isDeletion && start === end) {
     const removed = before.length - after.length;
@@ -50,6 +50,7 @@ export function getConfirmedReplacement(edit: ObservedEdit): ConfirmedReplacemen
     return null;
   }
   const text = after.slice(prefix.length, after.length - suffix.length);
+  if ((edit.inputType === "insertLineBreak" || edit.inputType === "insertParagraph") && text !== "\n") return null;
   if (selectedDeletion && text !== "") return null;
   return {
     start,

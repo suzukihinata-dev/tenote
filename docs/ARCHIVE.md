@@ -1,5 +1,18 @@
 # 完了済みタスク
 
+- [x] R1-014 開発・実行環境を準備する @suzukihinata-dev ([#16](https://github.com/suzukihinata-dev/tenote/issues/16))
+  - Vite・Node の起動と確認方法を開発ガイドに記載。ビルドと自動テストを実行。実 Neon 認証は未検証。
+- [x] R1-015 文書の新規作成と本文入力を実装する @KMC-Y-Kimura @suzukihinata-dev ([#17](https://github.com/suzukihinata-dev/tenote/issues/17))
+  - 認証後の新規文書画面と本文入力を接続。日本語と英数字の入力をブラウザ自動テストで確認。文書の永続保存は別タスク。
+- [x] R1-016 本文の基本編集を実装する @KMC-Y-Kimura @suzukihinata-dev ([#18](https://github.com/suzukihinata-dev/tenote/issues/18))
+  - 本文の挿入・削除・改行・カーソル移動と選択範囲をブラウザ自動テストで確認。
+- [x] R1-018 貼り付け範囲の識別と表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#20](https://github.com/suzukihinata-dev/tenote/issues/20))
+  - 文中の複数行貼り付けを入力元として識別し、表示と前後の属性維持をブラウザで確認。
+- [x] R1-019 元に戻す・やり直す操作に入力属性を対応させる @suzukihinata-dev ([#21](https://github.com/suzukihinata-dev/tenote/issues/21))
+  - 入力・貼り付け・削除の元に戻す・やり直す操作で本文と属性を一体で復元することをブラウザで確認。
+- [x] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
+  - 直接入力の間隔を計測し、暫定案の境界と表示色、対象外の操作後のリセットをブラウザで確認。
+
 - [x] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
   - Zen・Google 日本語入力での変換・取消しと貼り付け、および Chrome の自動操作による複数行貼り付けを確認し、入力元・速度の扱いを [観測記録](INPUT-METHOD-OBSERVATION.md) に記載。音声入力および Chrome・macOS 標準日本語入力による変換の実機確認は利用者の指示で今回はスキップし、未検証。実際の編集画面での属性維持は R1-017・R1-023・R1-030 で確認する。
 - [x] R1-005 初期版の利用目的と対象範囲を決める @KMC-Y-Kimura @suzukihinata-dev ([#7](https://github.com/suzukihinata-dev/tenote/issues/7))
