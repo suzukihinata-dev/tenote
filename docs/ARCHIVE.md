@@ -30,6 +30,10 @@
   - 削除対象を示して確認し、取り消せる。確定すると一覧から消え、再読み込み後も残らないことをアプリ本体で確認。暫定の削除は復元できず、削除後30日間の復旧は Neon 保存の設計待ち。
 - [x] R1-028 基本操作のキーボード対応を実装する @suzukihinata-dev ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
   - 保存は保存ボタンと ⌘S / Ctrl+S、削除は一覧の「削除」から確認の「削除する」までキーボードで行える。保存後に保存ボタンへ、削除後に「新しい文書」へフォーカスを戻す。マウスを使わずに作成・編集・保存・削除・表示の確認ができることを R1-035 と併せてブラウザで確認。スクリーンリーダーでの読み上げは未確認。
+- [x] R1-030 対応環境で基本操作と入力方式を確認する @suzukihinata-dev ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
+  - 基準端末の Chrome 158 で英数字入力・編集・複数行の貼り付け・保存を自動テストで確認。OS の日本語入力エンジン (Google 日本語入力、macOS 標準) による変換・候補変更・確定・取り消し、貼り付け、保存と再読み込みを `scripts/verify-japanese-input.mjs` で自動入力して確認し、結果と未確認の環境を [対応環境での確認](ENVIRONMENT-VERIFICATION.md) に記録。Zen、Windows、他のブラウザ、音声入力、実際の Neon 認証は未確認。
+- [x] R1-032 要件定義書の受け入れ確認を実施する @suzukihinata-dev ([#34](https://github.com/suzukihinata-dev/tenote/issues/34))
+  - 未決定事項を確認条件へ反映し、受け入れ確認の流れの1〜5をアプリ本体で確認して [受け入れ確認の記録](ACCEPTANCE-CHECK.md) に結果を記録。保存先は暫定のため、Neon での保存・復旧・共有、性能 (R1-031)、保護の説明 (R1-029)、実際の認証は合格として扱わず、実装後に確認し直す。
 
 - [x] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
   - Zen・Google 日本語入力での変換・取消しと貼り付け、および Chrome の自動操作による複数行貼り付けを確認し、入力元・速度の扱いを [観測記録](INPUT-METHOD-OBSERVATION.md) に記載。音声入力および Chrome・macOS 標準日本語入力による変換の実機確認は利用者の指示で今回はスキップし、未検証。実際の編集画面での属性維持は R1-017・R1-023・R1-030 で確認する。
@@ -43,6 +47,8 @@
   - 初期版の UTF-8 テキスト書き出しを採用し、本文以外の入力属性等を含めない方針を [要件定義書](REQUIREMENTS.md) に記載。
 - [x] R1-007 入力速度の測定方法と表示区分を決める @suzukihinata-dev ([#9](https://github.com/suzukihinata-dev/tenote/issues/9))
   - 共同担当者の [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を採用。単一文字の直接入力を測定し、区分・色・初回・中断時の扱いと境界確認方法を記載。境界値は自動テスト済み。表示の見え方と日本語入力の実環境検証は別タスクとして未完了。
+- [x] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
+  - 変換中は文書を変えず、確定した文字は入力元不明・速度不明として扱い、候補変更を確定文字として記録しない。取り消しでは確定済みの本文と属性を保つ。ブラウザの自動変換に加え、OS の入力エンジン (Google 日本語入力、macOS 標準) でアプリ本体の画面に確認 ([観測記録](INPUT-METHOD-OBSERVATION.md))。Zen や他のブラウザ、音声入力は未確認。
 - [x] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
   - 初期版は収集・保存・再生しない。[詳細な操作履歴の方針](HISTORY-POLICY.md) に、表示用の属性との区別、編集中の一時的な履歴（メモリ上・最大100件・非永続）、収集する場合に決める項目（目的・粒度・保存期間・説明・削除方法）を記載。編集と元に戻す・やり直しのどの状態も文書と範囲は契約の項目だけでできていることを自動テストで確認。
 - [x] R1-001 TASK.mdの記述規約を整える @suzukihinata-dev

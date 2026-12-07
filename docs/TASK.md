@@ -40,21 +40,12 @@
 
 ### 初期版の実装候補
 
-- [ ] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
-  - 対応要件：FR-03。完了条件：変換、候補変更、確定、取り消しで本文と入力属性の対応が崩れない。R1-008 の決定に従う。
-  - 状況：変換中の状態と確定・取消しを分離し、ブラウザの自動変換操作で確認。OS の日本語入力エンジンでの検証は未実施。
 - [ ] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
   - 完了条件：R1-011 で決めたアクセス制御・保護・説明を実装し、確認結果を記録する。
   - 状況：既存の端末内保存向け説明は試作のみ。Neon 保存に応じた説明と保護の実装が必要。
 
 ### 検証
 
-- [ ] R1-030 対応環境で基本操作と入力方式を確認する @suzukihinata-dev ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
-  - 完了条件：R1-010 の対象環境で日本語入力、編集、貼り付け、保存を確認し、結果と未確認環境を記録する。
-  - 状況：自動操作で確認した範囲と未確認の環境を [対応環境での確認](ENVIRONMENT-VERIFICATION.md) に記録。OS の日本語入力エンジンによる実機確認は利用者の確認待ち。
 - [ ] R1-031 編集時の性能を測定する @suzukihinata-dev ([#33](https://github.com/suzukihinata-dev/tenote/issues/33))
   - 完了条件：R1-010 で定めた条件で測定し、結果と目標の達否を記録する。未達の場合は対応をタスク化する。
   - 状況：画面描画を含まない内部処理の探索的な測定と複製処理の改善を実施。条件・結果と限界は [性能確認メモ](PERFORMANCE-EXPLORATION.md) に記録。R1-010 決定後の正式測定は未実施。
-- [ ] R1-032 要件定義書の受け入れ確認を実施する @suzukihinata-dev ([#34](https://github.com/suzukihinata-dev/tenote/issues/34))
-  - 完了条件：要件の未決定事項を確認条件に反映し、作成から編集、表示、保存・再読み込み、保存失敗、削除まで確認して結果を記録する。
-  - 状況：暫定の保存先と模擬した変換で流れの1〜5を確認し [受け入れ確認の記録](ACCEPTANCE-CHECK.md) に記録。実機での日本語入力の確認 (R1-030) が済んだ後に完了する。
