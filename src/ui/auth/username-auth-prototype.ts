@@ -6,7 +6,10 @@ export type UsernameAuthTransport = (path: string, init: {
 }) => Promise<Response>;
 
 /** username/password 認証 HTTP の試験用画面。運用認証に接続する前に別途検証が必要。 */
-export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null): { destroy(): void } {
+export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null, options: {
+  onAuthenticatedChange?: (authenticated: boolean) => void;
+  canSignOut?: () => boolean;
+} = {}): { destroy(): void } {
   const doc = root.ownerDocument;
   const status = doc.createElement("p");
   status.setAttribute("role", "status");
@@ -36,9 +39,14 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   let creating = false;
   let authenticated = false;
   let destroyed = false;
+  let reported: boolean | undefined;
 
   function render(): void {
     if (destroyed) return;
+    if (reported !== authenticated) {
+      reported = authenticated;
+      options.onAuthenticatedChange?.(authenticated);
+    }
     form.hidden = authenticated;
     logout.hidden = !authenticated;
     password.autocomplete = creating ? "new-password" : "current-password";
@@ -106,7 +114,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     })();
   });
   logout.addEventListener("click", () => {
-    if (busy || !transport) return;
+    if (busy || !transport || (options.canSignOut && !options.canSignOut())) return;
     busy = true;
     status.textContent = "ログアウトしています…";
     render();

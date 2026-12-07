@@ -1,9 +1,11 @@
 import { createNeonAuthService } from "../infrastructure/neon-auth.ts";
 import { IndexedDbDocumentRepository } from "../infrastructure/indexeddb-document-repository.ts";
+import { HttpDocumentRepository, type DocumentTransport } from "../infrastructure/http-document-repository.ts";
 import type { TenoteDocument } from "../contracts/document.ts";
 import type { EditorState } from "../contracts/editor.ts";
 import type { CheckedDocumentRepository } from "../core/checked-document-repository.ts";
 import { mountAuthView, type AuthService } from "./auth/auth-view.ts";
+import { mountUsernameAuthPrototype } from "./auth/username-auth-prototype.ts";
 import { mountEditorSessionPrototype } from "./editor/editor-session-prototype.ts";
 import { DocumentWorkspace, type WorkspaceEditor, type WorkspaceEditorTools } from "./documents/document-workspace.ts";
 
@@ -13,6 +15,8 @@ export interface AppOptions {
   repository?: CheckedDocumentRepository;
   /** 編集画面が入力間隔を測る時計。確認用に切り替えられる。 */
   now?: () => number;
+  /** 明示的に注入したときだけ使う、未公開の統合試験用接続。 */
+  experimentalHttpTransport?: DocumentTransport;
 }
 
 /**
@@ -62,11 +66,14 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   };
   /** ログイン後に文書の一覧と編集画面を組み立てる。ログインするまで文書は読み込まない。 */
   const openWorkspace = (focusNext: boolean): void => {
-    const instance = new DocumentWorkspace(workspaceRoot, options.repository ?? new IndexedDbDocumentRepository(), {
+    const repository = options.experimentalHttpTransport ? new HttpDocumentRepository(options.experimentalHttpTransport) :
+      options.repository ?? new IndexedDbDocumentRepository();
+    const instance = new DocumentWorkspace(workspaceRoot, repository, {
       createId: () => crypto.randomUUID(),
       now: () => new Date().toISOString(),
       confirmDiscard,
       headingLevel: "h3",
+      ...(options.experimentalHttpTransport ? { storageExplanation: "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
       mountEditor: mountWorkspaceEditor,
     });
     workspace = instance;
@@ -76,6 +83,19 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     });
   };
   const closeWorkspace = (): void => { workspace?.destroy(); workspace = null; };
+  const canSignOut = (): boolean => !workspace || workspace.canClose() ||
+    Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？"));
+  if (options.experimentalHttpTransport) {
+    mountUsernameAuthPrototype(area, options.experimentalHttpTransport, {
+      canSignOut,
+      onAuthenticatedChange(authenticated) {
+        documents.hidden = !authenticated;
+        if (authenticated) openWorkspace(area.contains(dom.activeElement));
+        else closeWorkspace();
+      },
+    });
+    return;
+  }
 
   const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
   if (!options.auth && !authUrl) {
@@ -83,8 +103,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     return;
   }
   try { mountAuthView(area, options.auth ?? createNeonAuthService(authUrl), {
-    canSignOut: () => !workspace || workspace.canClose() ||
-      Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？")),
+    canSignOut,
     onUserChange(user) {
       documents.hidden = !user;
       if (user) {
