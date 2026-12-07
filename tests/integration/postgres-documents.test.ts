@@ -7,6 +7,12 @@ import { createPostgresDocumentRepository } from "../../server/documents/postgre
 import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
 import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
 import { createShareHttpHandler } from "../../server/documents/share-http-prototype.ts";
+import { createDocumentHttpHandler } from "../../server/documents/http-prototype.ts";
+import { createPostgresCredentialRepository } from "../../server/auth/neon-credentials.ts";
+import { createPostgresSessionRepository } from "../../server/auth/neon-sessions.ts";
+import { createCredentialService } from "../../server/auth/credentials.ts";
+import { createSessionService } from "../../server/auth/sessions.ts";
+import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
@@ -28,6 +34,8 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     await second.query(`SET search_path TO "${schema}"`);
     await first.query(await readFile(new URL("../../server/documents/sql/documents.candidate.sql", import.meta.url), "utf8"));
     await first.query(await readFile(new URL("../../server/documents/sql/shares.candidate.sql", import.meta.url), "utf8"));
+    await first.query(await readFile(new URL("../../server/auth/sql/credentials.candidate.sql", import.meta.url), "utf8"));
+    await first.query(await readFile(new URL("../../server/auth/sql/sessions.candidate.sql", import.meta.url), "utf8"));
     const query = (client: pg.Client) => async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
     const repo = createPostgresDocumentRepository(query(first));
     const otherRepo = createPostgresDocumentRepository(query(second));
@@ -96,6 +104,54 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     const adminHeaders = { origin: "https://tenote.test", cookie: `__Host-tenote-session=${token}; __Host-tenote-csrf=${csrf}`, "x-csrf-token": csrf, "content-type": "application/json" };
     assert.equal((await handler(new Request("https://tenote.test/api/shares", { method: "POST", headers: adminHeaders, body: JSON.stringify({ action: "revoke", shareId: latest.share.id }) }))).status, 200);
     assert.equal((await publicRequest(latest.token)).status, 404);
+    // 認証・セッション・文書・共有の各 HTTP 処理を実 PostgreSQL とつなぐ。
+    // 通信は Request/Response を直接呼び出すため、実ネットワークやブラウザの Cookie 検証ではない。
+    const sessions = createSessionService(createPostgresSessionRepository(query(first)));
+    const credentials = await createCredentialService(createPostgresCredentialRepository(query(first)));
+    const auth = createAuthHttpHandler({ origin: "https://tenote.test", credentials, sessions, sessionTtlMs: 600_000, rateLimiter: { async allow() { return true; } } });
+    const documentHttp = createDocumentHttpHandler({ origin: "https://tenote.test", documents: repo, recovery, sessions });
+    const shareHttp = createShareHttpHandler({ origin: "https://tenote.test", shares, sessions });
+    function browser() {
+      const cookies = new Map<string, string>();
+      let csrfToken = "";
+      return async (path: string, body?: object, extra: Record<string, string> = {}) => {
+        const headers = new Headers(extra);
+        if (cookies.size) headers.set("cookie", [...cookies].map(([name, value]) => `${name}=${value}`).join("; "));
+        if (body) { headers.set("origin", "https://tenote.test"); headers.set("content-type", "application/json"); headers.set("x-csrf-token", csrfToken); }
+        const request = new Request(`https://tenote.test${path}`, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+        const response = await (path.startsWith("/auth/") ? auth(request) : path.startsWith("/api/documents") ? documentHttp(request) : shareHttp(request));
+        const cookie = response.headers.get("set-cookie");
+        if (cookie) { const [name, value] = cookie.split(";")[0].split("="); if (cookie.includes("Max-Age=0")) cookies.delete(name); else cookies.set(name, value); }
+        if (path === "/auth/csrf" && response.ok) csrfToken = (await response.clone().json()).csrfToken;
+        return response;
+      };
+    }
+    const alice = browser();
+    const bob = browser();
+    const viewer = browser();
+    for (const [client, username] of [[alice, "alice-test"], [bob, "bob-test"]] as const) {
+      assert.equal((await client("/auth/csrf")).status, 200);
+      assert.equal((await client("/auth/register", { username, password: "test-only-password" })).status, 202);
+      assert.equal((await client("/auth/login", { username, password: "test-only-password" })).status, 200);
+      assert.deepEqual(await (await client("/auth/session")).json(), { authenticated: true });
+    }
+    const owned = { ...doc, id: "http-doc" };
+    assert.equal((await alice("/api/documents", { action: "create", document: owned })).status, 201);
+    assert.equal((await bob("/api/documents?id=http-doc")).status, 404);
+    assert.equal((await bob("/api/documents", { action: "delete", id: "http-doc", version: "0" })).status, 409);
+    const shareResponse = await alice("/api/shares", { action: "create", documentId: "http-doc", mode: "snapshot" });
+    assert.equal(shareResponse.status, 201);
+    const shared = await shareResponse.json();
+    assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 200);
+    assert.equal((await bob("/api/shares", { action: "revoke", shareId: shared.share.id })).status, 404);
+    assert.equal((await alice("/api/documents", { action: "delete", id: "http-doc", version: "0" })).status, 200);
+    assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 404);
+    assert.equal((await alice("/api/documents", { action: "restore", id: "http-doc", version: "1" })).status, 200);
+    assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 200);
+    assert.equal((await alice("/api/shares", { action: "revoke", shareId: shared.share.id })).status, 200);
+    assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 404);
+    assert.equal((await alice("/auth/logout", {})).status, 204);
+    assert.equal((await alice("/api/documents")).status, 401);
   } finally {
     await first.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await Promise.all([first.end(), second.end()]);
