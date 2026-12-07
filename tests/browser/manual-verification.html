@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>対応環境での手動確認</title>
+</head>
+<body>
+  <h1>対応環境での手動確認</h1>
+  <p>実際の日本語入力・貼り付け・保存を確認します。記録はこのブラウザの中だけに残り、サーバーへは送信しません。テスト用の文だけを入力してください。</p>
+  <ol>
+    <li>「新しい文書」を押します。本文に半角で <code>aa</code> と入力し、続けて日本語入力で「きょう」と打ち、「今日」に変換して確定します。さらに半角で <code>bb</code> と入力します。</li>
+    <li>末尾で別の語を日本語入力し、候補を変えて (Tab や矢印キー) から確定します。</li>
+    <li>さらに語を入力してから、Esc などで取り消します。</li>
+    <li>「複数行のサンプルをコピー」を押し、本文の末尾に貼り付けます。次にカーソルを先頭に置いて、もう一度貼り付けます。</li>
+    <li>タイトルに「手動確認」と入力して「保存」を押し、ページを再読み込みして、一覧の「手動確認」を開きます。</li>
+    <li>使った日本語入力を選び、「記録をコピー」を押して、チャットへ貼り付けます。</li>
+  </ol>
+  <p>
+    <label>使用した日本語入力
+      <select id="ime">
+        <option value="">選んでください</option>
+        <option>macOS 標準の日本語入力</option>
+        <option>Google 日本語入力</option>
+        <option>その他・分からない</option>
+      </select>
+    </label>
+    <button type="button" id="sample">複数行のサンプルをコピー</button>
+    <button type="button" id="copy">記録をコピー</button>
+    <button type="button" id="clear">記録を消す</button>
+  </p>
+  <p id="status" role="status"></p>
+  <p id="count"></p>
+  <details>
+    <summary>記録の内容</summary>
+    <ol id="log"></ol>
+  </details>
+  <hr>
+  <div id="app"></div>
+  <script type="module" src="./manual-verification.ts"></script>
+</body>
+</html>

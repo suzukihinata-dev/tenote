@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "scripts/**/*.ts", "tests/**/*.test.ts", "tests/browser/workspace.ts"]
+  "include": ["src", "scripts/**/*.ts", "tests/**/*.test.ts", "tests/browser/workspace.ts", "tests/browser/manual-verification.ts"]
 }

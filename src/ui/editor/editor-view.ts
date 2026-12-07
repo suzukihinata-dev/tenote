@@ -34,6 +34,12 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   label.textContent = "本文";
   textarea.setAttribute("aria-label", "本文");
   textarea.rows = 15;
+  // ラベルを入力欄の上に置く。インラインのままだと後続のボタンが入力欄に重なる。
+  label.style.display = "grid";
+  label.style.gap = ".25rem";
+  textarea.style.width = "100%";
+  textarea.style.boxSizing = "border-box";
+  textarea.style.font = "inherit";
   label.append(textarea);
   const saveButton = document.createElement("button");
   saveButton.type = "button";
