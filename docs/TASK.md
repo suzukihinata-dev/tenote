@@ -56,9 +56,9 @@
   - 対応要件：FR-05。完了条件：入力、貼り付け、削除の各操作を元に戻し、やり直した際に本文と属性が対応する。
 - [ ] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
   - 対応要件：FR-06。完了条件：R1-007 で決めた区分の境界とその前後で、定義どおりの表示になる。
-- [ ] R1-021 入力速度や入力元が不明な範囲の表示を実装する @KMC-Y-Kimura ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
+- [ ] R1-021 入力速度や入力元が不明な範囲の表示を実装する @suzukihinata-dev ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
   - 対応要件：FR-08。完了条件：測定値や入力元を取得できない場合に、推測せず定義済みの不明表示にする。
-- [ ] R1-022 表示の凡例と限界の説明を実装する @KMC-Y-Kimura ([#24](https://github.com/suzukihinata-dev/tenote/issues/24))
+- [ ] R1-022 表示の凡例と限界の説明を実装する @suzukihinata-dev ([#24](https://github.com/suzukihinata-dev/tenote/issues/24))
   - 対応要件：FR-09。完了条件：色以外の手段でも区分を確認でき、表示が執筆者や心情の証明ではないことを画面で確認できる。
 - [ ] R1-023 本文編集時に変更されていない範囲の属性を維持する @suzukihinata-dev ([#25](https://github.com/suzukihinata-dev/tenote/issues/25))
   - 対応要件：FR-10。完了条件：途中を置換しても前後の属性が維持され、置換部分には新しい操作に応じた属性が付く。
