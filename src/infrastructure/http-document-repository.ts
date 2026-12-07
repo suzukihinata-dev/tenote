@@ -17,23 +17,39 @@ function parseEntry(value: unknown): Baseline | null {
 }
 
 /**
- * 未公開の HTTP 接続部品。版番号を本文と一緒に保持する。
+ * 未公開の HTTP 接続部品。本文の SHA-256 指紋と版番号だけを保持する。
  * 同じ本文に異なる版を観測した場合は区別できないため、上書きせず競合にする。
  * ログアウト時にはこのインスタンスを破棄し、他アカウントと共有しないこと。
  */
 export class HttpDocumentRepository implements CheckedDocumentRepository {
   private readonly transport: DocumentTransport;
-  private readonly baselines = new Map<string, Baseline[]>();
+  private readonly baselines = new Map<string, string | null>();
+  private saturated = false;
+  private static readonly maxBaselines = 10_000;
   constructor(transport: DocumentTransport) { this.transport = transport; }
-  private remember(entry: Baseline): TenoteDocument {
-    const list = this.baselines.get(entry.document.id) ?? [];
-    if (!list.some(item => item.version === entry.version && sameDocument(item.document, entry.document))) list.push(entry);
-    this.baselines.set(entry.document.id, list);
-    return cloneDocument(entry.document);
+  private async fingerprint(document: TenoteDocument): Promise<string> {
+    // 同値判定と同じ項目・順序のみを使う。JSON.stringify は孤立サロゲートも区別して表す。
+    const data = JSON.stringify([document.id, document.title, document.text, document.updatedAt,
+      document.spans.map(span => [span.start, span.end, span.kind, span.speed])]);
+    const bytes = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
   }
-  private version(document: TenoteDocument): string | null {
-    const matches = (this.baselines.get(document.id) ?? []).filter(item => sameDocument(item.document, document));
-    return matches.length === 1 ? matches[0].version : null;
+  private async remember(entry: Baseline): Promise<TenoteDocument> {
+    const document = cloneDocument(entry.document);
+    const key = await this.fingerprint(document);
+    if (this.baselines.has(key)) {
+      if (this.baselines.get(key) !== entry.version) this.baselines.set(key, null);
+    } else if (this.baselines.size < HttpDocumentRepository.maxBaselines) {
+      this.baselines.set(key, entry.version);
+    } else {
+      // 履歴を捨てると同一内容の古い版を新しい版と誤認し得るため、以降は保存を拒否する。
+      this.saturated = true;
+    }
+    return document;
+  }
+  private async version(document: TenoteDocument): Promise<string | null> {
+    const key = await this.fingerprint(cloneDocument(document));
+    return this.saturated ? null : this.baselines.get(key) ?? null;
   }
   private async mutate(body: object): Promise<Response> {
     const result = await this.transport("/auth/csrf", { method: "GET" });
@@ -50,7 +66,7 @@ export class HttpDocumentRepository implements CheckedDocumentRepository {
       if (!body || typeof body !== "object" || !("documents" in body) || !Array.isArray(body.documents)) return { ok: false, error: "invalid_data" };
       const entries = body.documents.map(parseEntry);
       if (entries.some(entry => entry === null)) return { ok: false, error: "invalid_data" };
-      return { ok: true, value: (entries as Baseline[]).map(entry => this.remember(entry)) };
+      return { ok: true, value: await Promise.all((entries as Baseline[]).map(entry => this.remember(entry))) };
     } catch { return { ok: false, error: "unavailable" }; }
   }
   async get(id: string): Promise<Result<TenoteDocument>> {
@@ -60,7 +76,7 @@ export class HttpDocumentRepository implements CheckedDocumentRepository {
       if (!response.ok) return { ok: false, error: "unavailable" };
       const entry = parseEntry(await response.json());
       if (!entry || entry.document.id !== id) return { ok: false, error: "invalid_data" };
-      return { ok: true, value: this.remember(entry) };
+      return { ok: true, value: await this.remember(entry) };
     } catch { return { ok: false, error: "unavailable" }; }
   }
   // 無条件の上書き・削除は提供しない。画面は必ず比較付きの操作を使う。
@@ -69,24 +85,28 @@ export class HttpDocumentRepository implements CheckedDocumentRepository {
   async saveIfUnchanged(document: TenoteDocument, expected: TenoteDocument | null): Promise<CheckedSaveResult> {
     if (!isDocument(document) || new Date(document.updatedAt).toISOString() !== document.updatedAt ||
         (expected !== null && (!isDocument(expected) || expected.id !== document.id))) return { ok: false, error: "invalid_data" };
-    const baseline = expected === null ? null : this.version(expected);
-    if (expected !== null && baseline === null) return { ok: false, error: "conflict" };
+    const snapshot = cloneDocument(document);
+    const previous = expected === null ? null : cloneDocument(expected);
     try {
-      const response = await this.mutate(expected === null ? { action: "create", document } : { action: "update", document, version: baseline });
+      if (this.saturated) return { ok: false, error: "conflict" };
+      const baseline = previous === null ? null : await this.version(previous);
+      if (previous !== null && baseline === null) return { ok: false, error: "conflict" };
+      const response = await this.mutate(previous === null ? { action: "create", document: snapshot } : { action: "update", document: snapshot, version: baseline });
       if (response.status === 409) return { ok: false, error: "conflict" };
       if (!response.ok) return { ok: false, error: "unavailable" };
       const entry = parseEntry(await response.json());
       const nextVersion = baseline === null ? "0" : String(BigInt(baseline) + 1n);
-      if (!entry || entry.document.id !== document.id || entry.version !== nextVersion || !sameDocument(entry.document, document)) return { ok: false, error: "invalid_data" };
-      return { ok: true, value: this.remember(entry) };
+      if (!entry || entry.document.id !== snapshot.id || entry.version !== nextVersion || !sameDocument(entry.document, snapshot)) return { ok: false, error: "invalid_data" };
+      return { ok: true, value: await this.remember(entry) };
     } catch { return { ok: false, error: "unavailable" }; }
   }
   async deleteIfUnchanged(expected: TenoteDocument): Promise<CheckedDeleteResult> {
     if (!isDocument(expected)) return { ok: false, error: "invalid_data" };
-    const version = this.version(expected);
-    if (version === null) return { ok: false, error: "conflict" };
+    const snapshot = cloneDocument(expected);
     try {
-      const response = await this.mutate({ action: "delete", id: expected.id, version });
+      const version = await this.version(snapshot);
+      if (version === null) return { ok: false, error: "conflict" };
+      const response = await this.mutate({ action: "delete", id: snapshot.id, version });
       if (response.status === 409) return { ok: false, error: "conflict" };
       if (!response.ok) return { ok: false, error: "unavailable" };
       const value: unknown = await response.json();

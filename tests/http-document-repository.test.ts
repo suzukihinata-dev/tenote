@@ -64,3 +64,24 @@ test("不正な応答や通信失敗を成功として扱わず、日時の不�
   const invalid = new HttpDocumentRepository(async () => new Response(JSON.stringify({ document: { ...original, id: "other" }, version: "0" })));
   assert.deepEqual(await invalid.get("a"), { ok: false, error: "invalid_data" });
 });
+
+test("基準の上限を超えた場合は古い版を捨てず、以後の書き込みを拒否する", async () => {
+  const many = Array.from({ length: 10_001 }, (_, index) => ({ document: { ...original, id: `id-${index}` }, version: "0" }));
+  let requests = 0;
+  const repository = new HttpDocumentRepository(async () => { requests++; return new Response(JSON.stringify({ documents: many })); });
+  const listed = await repository.list();
+  assert.equal(listed.ok, true);
+  assert.deepEqual(await repository.saveIfUnchanged(many[0].document, many[0].document), { ok: false, error: "conflict" });
+  assert.deepEqual(await repository.deleteIfUnchanged(many[0].document), { ok: false, error: "conflict" });
+  assert.equal(requests, 1);
+});
+
+test("非同期処理中に呼び出し元が文書を変更しても、保存開始時の内容を送る", async () => {
+  const transport = server();
+  const repo = new HttpDocumentRepository(transport);
+  const input = structuredClone(original);
+  const pending = repo.saveIfUnchanged(input, null);
+  input.text = "変";
+  assert.deepEqual(await pending, { ok: true, value: original });
+  assert.deepEqual(await repo.get("a"), { ok: true, value: original });
+});
