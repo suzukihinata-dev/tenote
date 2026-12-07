@@ -31,24 +31,24 @@
 
 ### 要件の検討・決定
 
-- [ ] R1-005 初期版の利用目的と対象範囲を決める @KMC-Y-Kimura ([#7](https://github.com/suzukihinata-dev/tenote/issues/7))
+- [ ] R1-005 初期版の利用目的と対象範囲を決める @KMC-Y-Kimura @suzukihinata-dev ([#7](https://github.com/suzukihinata-dev/tenote/issues/7))
   - 完了条件：個人利用と他者への共有・提示の優先順位、初期版に含める機能を要件定義書に記載する。
 - [ ] R1-006 文書の保存と復旧の方針を決める @suzukihinata-dev ([#8](https://github.com/suzukihinata-dev/tenote/issues/8))
   - 完了条件：文書数、保存先、保存期間、保存操作・自動保存、障害時の復旧範囲、削除後の復旧可否、アカウント・端末間同期の要否を記載する。
   - 状況：Neon 保存を前提とする。保存期間、保存操作、復旧、認証と同期は未決定。
-- [ ] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
+- [ ] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
   - 完了条件：日本語変換、貼り付け、音声入力などを対象環境で検証し、測定不能・入力元不明の場合を含めた扱いを記載する。
 - [ ] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
   - 完了条件：表示用の属性と詳細履歴を区別し、収集する場合の目的、粒度、保存期間、説明、削除方法を記載する。
   - 状況：利用者の訂正により共同担当者の未決定の方針を優先するため、以前の決定を再検討する。
-- [ ] R1-010 対応環境と性能目標を決める @KMC-Y-Kimura ([#12](https://github.com/suzukihinata-dev/tenote/issues/12))
+- [ ] R1-010 対応環境と性能目標を決める @KMC-Y-Kimura @suzukihinata-dev ([#12](https://github.com/suzukihinata-dev/tenote/issues/12))
   - 完了条件：対象ブラウザ・端末・入力方式と、対象文字数・測定端末・許容遅延を含む性能の測定条件と目標値を記載する。
 - [ ] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
   - 完了条件：保存する項目、外部送信の有無、必要なアクセス制御、通信・保存時の保護、利用者への説明を保存方式に応じて定義する。
   - 状況：Neon 保存に合わせ、外部送信、認証、アクセス制御と保護を再設計する必要がある。
-- [ ] R1-012 共有・証明に必要な信頼性を検討する @KMC-Y-Kimura ([#14](https://github.com/suzukihinata-dev/tenote/issues/14))
+- [ ] R1-012 共有・証明に必要な信頼性を検討する @KMC-Y-Kimura @suzukihinata-dev ([#14](https://github.com/suzukihinata-dev/tenote/issues/14))
   - 完了条件：共有・提示、本人確認、改ざん検知の要否と初期版の範囲を整理する。共有を採用する場合は公開範囲、閲覧権限、停止、共有後の扱いを定義する。
-- [ ] R1-013 書き出し機能の要否を決める @KMC-Y-Kimura ([#15](https://github.com/suzukihinata-dev/tenote/issues/15))
+- [ ] R1-013 書き出し機能の要否を決める @KMC-Y-Kimura @suzukihinata-dev ([#15](https://github.com/suzukihinata-dev/tenote/issues/15))
   - 完了条件：初期版での採否を記録し、採用する場合は対象形式と入力属性の扱いを定義する。
 
 ### 初期版の実装候補
