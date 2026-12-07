@@ -107,12 +107,16 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
     status.textContent = "ログアウトしています…";
     render();
     void (async () => {
+      let signedOut = false;
       try {
         await auth.signOut();
         user = null;
+        signedOut = true;
         status.textContent = "ログアウトしました。";
       } catch { status.textContent = "ログアウトできませんでした。もう一度お試しください。"; }
       finally { busy = false; render(); }
+      // 押したボタンが消えるため、キーボードで操作を続けられるようにログイン欄の最初の入力欄へ移す。
+      if (signedOut) email.focus();
     })();
   });
   status.textContent = "ログイン状態を確認しています…";
