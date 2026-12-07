@@ -9,6 +9,7 @@ R1-008 の作業記録。観測はブラウザの素のテキスト入力欄で�
 - 確定時は `isComposing=true` の `input` の後に `compositionend` があり、さらに `isComposing=false` の `insertCompositionText` の `input` が観測された。同じ表示文字列に対する重複したイベントもある。入力確定操作とイベントの数や文字数は一致しない。
 - 別の Escape 取消しの記録では、変換中の「きょう」が空文字列になる `insertCompositionText` の `input` の後、`compositionend` と `isComposing=false` の `input` が発生した。素の入力欄での観測であり、既存文書中の属性保持は確認していない。
 - 利用者の貼り付け記録では `paste`、`insertFromPaste` の `beforeinput` と `input` が順に発生し、`isTrusted=true` だった。ただし内容は1行の記録データであり、この記録単体では複数行・既存文中への貼り付けを確認できない。
+- 利用者から別に提供された複数行貼り付けの記録では、空欄への `一行目\n二行目` の挿入で `paste`、`insertFromPaste` の `beforeinput`・`input` が順に発生し、いずれも `isTrusted=true` だった。利用者のブラウザ名は確認中。素の入力欄での観測であり、属性表示はこの操作では検証していない。
 - 2026-12-07 に macOS 26.5.2 のヘッドレス Chrome 158.0.8127.108 を自動操作し、試作編集画面の属性付き文字 `前後` の間に `一行目\n二行目` を貼り付けた。`paste`、`insertFromPaste` の `beforeinput`・`input` が順に発生し、いずれも信頼されたイベントだった。貼り付けた範囲が `pasted`・速度 `unknown` になり、前後の入力属性は維持された。クリップボード権限を試験用ブラウザで許可して実行した自動テストであり、他のブラウザ・端末やすべての貼り付け経路を保証しない。再実行は `node --test tests/browser/paste-attributes.e2e.mjs`。
 - 同じ自動テストで貼り付け直後に英字 `x` をキーボード操作で入力すると、試作では新しい文字の入力元・速度がともに `unknown` になり、前後の属性は保たれた。これは現在の試作の観測であり、直接入力を速度に応じて表示する機能の達成を示すものではない。
 
