@@ -64,7 +64,7 @@
 
 ### 検証
 
-- [ ] R1-030 対応環境で基本操作と入力方式を確認する @KMC-Y-Kimura ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
+- [ ] R1-030 対応環境で基本操作と入力方式を確認する @suzukihinata-dev ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
   - 完了条件：R1-010 の対象環境で日本語入力、編集、貼り付け、保存を確認し、結果と未確認環境を記録する。
 - [ ] R1-031 編集時の性能を測定する @suzukihinata-dev ([#33](https://github.com/suzukihinata-dev/tenote/issues/33))
   - 完了条件：R1-010 で定めた条件で測定し、結果と目標の達否を記録する。未達の場合は対応をタスク化する。
