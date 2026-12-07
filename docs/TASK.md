@@ -34,9 +34,6 @@
 - [ ] R1-006 文書の保存と復旧の方針を決める @suzukihinata-dev ([#8](https://github.com/suzukihinata-dev/tenote/issues/8))
   - 完了条件：文書数、保存先、保存期間、保存操作・自動保存、障害時の復旧範囲、削除後の復旧可否、アカウント・端末間同期の要否を記載する。
   - 状況：Neon・手動保存・削除後30日の復旧が初期方針。認証・同期・復旧の詳細は未決定。
-- [ ] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
-  - 完了条件：日本語変換、貼り付け、音声入力などを対象環境で検証し、測定不能・入力元不明の場合を含めた扱いを記載する。
-  - 状況：初期方針と日本語変換の一部の観測を [記録](INPUT-METHOD-OBSERVATION.md)。取消し・貼り付け・音声入力の実機確認が残る。
 - [ ] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
   - 完了条件：表示用の属性と詳細履歴を区別し、収集する場合の目的、粒度、保存期間、説明、削除方法を記載する。
   - 状況：要件定義書には詳細な操作履歴を保存・再生しない方針がある。Issue とタスクの完了確認は未実施。
