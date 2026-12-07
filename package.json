@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "tsc --noEmit --project tsconfig.tests.json && node --experimental-strip-types --test tests/*.test.ts",
     "test:browser": "node --test --test-concurrency=1 tests/browser/*.e2e.mjs",
-    "measure:core": "node --experimental-strip-types scripts/measure-edit-core.ts"
+    "measure:core": "node --experimental-strip-types scripts/measure-edit-core.ts",
+    "verify:ime": "node scripts/verify-japanese-input.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
