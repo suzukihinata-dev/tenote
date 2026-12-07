@@ -6,6 +6,7 @@ import pg from "pg";
 import { createPostgresDocumentRepository } from "../../server/documents/postgres-documents.ts";
 import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
 import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
+import { createShareHttpHandler } from "../../server/documents/share-http-prototype.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
@@ -85,6 +86,16 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal(await shares.revoke("alice", fixed.share.id), true);
     assert.equal(await shares.resolve(fixed.token), null);
     assert.equal((await shares.resolve(latest.token))?.title, "変更後");
+    const token = Buffer.alloc(32, 3).toString("base64url");
+    const csrf = Buffer.alloc(32, 4).toString("base64url");
+    const handler = createShareHttpHandler({ origin: "https://tenote.test", shares, sessions: { async authenticate(value) { return value === token ? { userId: "alice" } : null; } } });
+    const publicRequest = (shareToken: string) => handler(new Request("https://tenote.test/api/shared", { headers: { "x-share-token": shareToken } }));
+    assert.equal((await publicRequest(latest.token)).status, 200);
+    assert.equal((await publicRequest(fixed.token)).status, 404);
+    assert.equal((await handler(new Request("https://tenote.test/api/shares?documentId=share-doc"))).status, 401);
+    const adminHeaders = { origin: "https://tenote.test", cookie: `__Host-tenote-session=${token}; __Host-tenote-csrf=${csrf}`, "x-csrf-token": csrf, "content-type": "application/json" };
+    assert.equal((await handler(new Request("https://tenote.test/api/shares", { method: "POST", headers: adminHeaders, body: JSON.stringify({ action: "revoke", shareId: latest.share.id }) }))).status, 200);
+    assert.equal((await publicRequest(latest.token)).status, 404);
   } finally {
     await first.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await Promise.all([first.end(), second.end()]);
