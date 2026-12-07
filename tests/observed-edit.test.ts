@@ -38,6 +38,12 @@ test("選択範囲の削除を扱う", () => {
     { start: 1, end: 3, text: "", kind: "unknown" });
 });
 
+test("改行だけの挿入・置換を特定し、前後の文字を変更する操作は拒否する", () => {
+  const edit = { ...base, before: "前後", after: "前\n後", selectionStart: 1, selectionEnd: 1, inputType: "insertLineBreak" };
+  assert.deepEqual(getConfirmedReplacement(edit), { start: 1, end: 1, text: "\n", kind: "unknown" });
+  assert.equal(getConfirmedReplacement({ ...edit, after: "前異常後" }), null);
+});
+
 test("カーソルからの削除を本文と方向が一致するときのみ確定する", () => {
   assert.deepEqual(getConfirmedReplacement({ ...base, after: "AB", selectionStart: 3, selectionEnd: 3, inputType: "deleteContentBackward" }),
     { start: 1, end: 3, text: "", kind: "unknown" });
