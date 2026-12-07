@@ -53,6 +53,15 @@ test("複数行の貼り付けで前後の属性を保つ", { timeout: 30000 }, 
       { type: "beforeinput", inputType: "insertFromPaste", trusted: true },
       { type: "input", inputType: "insertFromPaste", trusted: true },
     ]);
+    // 現在の試作は、直接入力らしいイベントでも入力元や速度を推測しない。
+    await page.keyboard.type("x");
+    strictEqual(await field.inputValue(), "前一行目\n二行目x後");
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [
+      { start: 0, end: 1, kind: "typed", speed: "fast" },
+      { start: 1, end: 8, kind: "pasted", speed: "unknown" },
+      { start: 8, end: 9, kind: "unknown", speed: "unknown" },
+      { start: 9, end: 10, kind: "typed", speed: "slow" },
+    ]);
   } finally {
     if (browser) await browser.close();
     await server.close();
