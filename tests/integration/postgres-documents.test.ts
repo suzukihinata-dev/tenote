@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createPostgresDocumentRepository } from "../../server/documents/postgres-documents.ts";
 import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
+import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
@@ -14,7 +15,7 @@ if (url.protocol !== "postgresql:" || !["127.0.0.1", "localhost", "[::1]"].inclu
   throw new Error("このテストはローカルの tenote_test DB だけで実行できます");
 }
 
-test("実 PostgreSQL で所有者分離、原子的な競合制御、削除と30日以内の復元を確認する", async () => {
+test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を確認する", async () => {
   const schema = `tenote_test_${randomUUID().replaceAll("-", "")}`;
   const first = new pg.Client({ connectionString: address });
   const second = new pg.Client({ connectionString: address });
@@ -25,6 +26,7 @@ test("実 PostgreSQL で所有者分離、原子的な競合制御、削除と30
     await first.query(`SET search_path TO "${schema}"`);
     await second.query(`SET search_path TO "${schema}"`);
     await first.query(await readFile(new URL("../../server/documents/sql/documents.candidate.sql", import.meta.url), "utf8"));
+    await first.query(await readFile(new URL("../../server/documents/sql/shares.candidate.sql", import.meta.url), "utf8"));
     const query = (client: pg.Client) => async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
     const repo = createPostgresDocumentRepository(query(first));
     const otherRepo = createPostgresDocumentRepository(query(second));
@@ -56,6 +58,33 @@ test("実 PostgreSQL で所有者分離、原子的な競合制御、削除と30
     await first.query("UPDATE tenote_documents SET deleted_at = clock_timestamp() - interval '720 hours' WHERE id = $1", ["doc"]);
     assert.deepEqual(await recovery.listDeleted("alice"), []);
     assert.equal(await recovery.restore("alice", "doc", "4"), null);
+    const sharedDoc = { ...doc, id: "share-doc" };
+    await repo.create("alice", sharedDoc);
+    const shares = createPostgresShareRepository(query(first));
+    assert.equal(await shares.create("bob", "share-doc", "latest"), null);
+    const fixed = await shares.create("alice", "share-doc", "snapshot");
+    const latest = await shares.create("alice", "share-doc", "latest");
+    assert.ok(fixed && latest);
+    assert.notEqual(fixed.token, latest.token);
+    assert.equal((await shares.list("bob", "share-doc")).length, 0);
+    assert.equal((await shares.list("alice", "share-doc")).length, 2);
+    const stored = await first.query("SELECT token_hash FROM tenote_shares WHERE id = $1", [fixed.share.id]);
+    assert.notEqual(stored.rows[0].token_hash, fixed.token);
+    await repo.update("alice", { ...sharedDoc, title: "変更後" }, "0");
+    assert.equal((await shares.resolve(fixed.token))?.title, "日本語");
+    assert.equal((await shares.resolve(latest.token))?.title, "変更後");
+    assert.deepEqual(Object.keys((await shares.resolve(latest.token))!).sort(), ["spans", "text", "title"]);
+    assert.deepEqual((await shares.resolve(latest.token))?.spans, doc.spans);
+    assert.equal(await shares.resolve("invalid"), null);
+    assert.equal(await recovery.markDeleted("alice", "share-doc", "1"), "2");
+    assert.equal(await shares.resolve(fixed.token), null);
+    assert.equal(await shares.resolve(latest.token), null);
+    assert.equal(await recovery.restore("alice", "share-doc", "2"), "3");
+    assert.equal((await shares.resolve(fixed.token))?.title, "日本語");
+    assert.equal(await shares.revoke("bob", fixed.share.id), false);
+    assert.equal(await shares.revoke("alice", fixed.share.id), true);
+    assert.equal(await shares.resolve(fixed.token), null);
+    assert.equal((await shares.resolve(latest.token))?.title, "変更後");
   } finally {
     await first.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await Promise.all([first.end(), second.end()]);
