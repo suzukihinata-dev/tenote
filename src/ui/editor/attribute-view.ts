@@ -25,24 +25,54 @@ export function getAttributeSegments(documentData: TenoteDocument): AttributeSeg
   if (position < documentData.text.length) {
     segments.push({ text: documentData.text.slice(position), kind: "unknown", speed: "unknown" });
   }
-  // UTF-16 の境界がサロゲートペアの途中にある場合、別々の DOM 要素に
-  // 分けると文字が壊れる。両方をまとめ、属性を推測せず不明にする。
+  // 結合文字や ZWJ を含む絵文字も、表示上は一つの文字として扱う。
+  // 属性の境界がその途中にあれば、表示上の文字全体を不明とする。
+  if (segments.length < 2) return segments;
+  const boundaries: number[] = [];
+  let length = 0;
+  for (const segment of segments.slice(0, -1)) {
+    length += segment.text.length;
+    boundaries.push(length);
+  }
+  const unsafe: Array<{ start: number; end: number }> = [];
+  let boundaryIndex = 0;
+  const graphemes = new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(documentData.text);
+  for (const grapheme of graphemes) {
+    const start = grapheme.index;
+    const end = start + grapheme.segment.length;
+    while (boundaryIndex < boundaries.length && boundaries[boundaryIndex] <= start) boundaryIndex++;
+    if (boundaryIndex === boundaries.length) break;
+    if (boundaries[boundaryIndex] < end) {
+      unsafe.push({ start, end });
+      while (boundaryIndex < boundaries.length && boundaries[boundaryIndex] < end) boundaryIndex++;
+    }
+  }
+  if (unsafe.length === 0) return segments;
+
   const safeSegments: AttributeSegment[] = [];
+  let positionInText = 0;
+  let unsafeIndex = 0;
+  let lastUnsafeIndex = -1;
   for (const segment of segments) {
-    const previous = safeSegments.at(-1);
-    let text = segment.text;
-    if (previous && previous.text.length > 0 && text.length > 0) {
-      const high = previous.text.charCodeAt(previous.text.length - 1);
-      const low = text.charCodeAt(0);
-      if (high >= 0xd800 && high <= 0xdbff && low >= 0xdc00 && low <= 0xdfff) {
-        const pair = previous.text.slice(-1) + text.slice(0, 1);
-        previous.text = previous.text.slice(0, -1);
-        if (!previous.text) safeSegments.pop();
-        safeSegments.push({ text: pair, kind: "unknown", speed: "unknown" });
-        text = text.slice(1);
+    const segmentEnd = positionInText + segment.text.length;
+    while (positionInText < segmentEnd) {
+      while (unsafeIndex < unsafe.length && unsafe[unsafeIndex].end <= positionInText) unsafeIndex++;
+      const range = unsafe[unsafeIndex];
+      if (!range || range.start >= segmentEnd) {
+        safeSegments.push({ ...segment, text: documentData.text.slice(positionInText, segmentEnd) });
+        positionInText = segmentEnd;
+      } else if (positionInText < range.start) {
+        safeSegments.push({ ...segment, text: documentData.text.slice(positionInText, range.start) });
+        positionInText = range.start;
+      } else {
+        const end = Math.min(segmentEnd, range.end);
+        const text = documentData.text.slice(positionInText, end);
+        if (lastUnsafeIndex === unsafeIndex) safeSegments[safeSegments.length - 1].text += text;
+        else safeSegments.push({ text, kind: "unknown", speed: "unknown" });
+        lastUnsafeIndex = unsafeIndex;
+        positionInText = end;
       }
     }
-    if (text) safeSegments.push({ ...segment, text });
   }
   return safeSegments;
 }

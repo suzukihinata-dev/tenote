@@ -17,6 +17,21 @@ try {
   if (!view.textContent?.includes("執筆者や心情を証明するものではありません")) {
     throw new Error("表示の限界がありません");
   }
+  const graphemeView = createAttributeView({
+    id: "3", title: "", text: "か\u3099👩‍💻", updatedAt: "2026-01-01T00:00:00.000Z",
+    spans: [
+      { start: 0, end: 1, kind: "typed", speed: "slow" },
+      { start: 1, end: 3, kind: "typed", speed: "fast" },
+      { start: 3, end: 7, kind: "pasted", speed: "unknown" },
+    ],
+  });
+  const graphemeItems = [...graphemeView.querySelectorAll("li")];
+  if (graphemeItems.length !== 2 ||
+      graphemeItems[0].querySelectorAll("span")[1].textContent !== "か\u3099" ||
+      graphemeItems[1].querySelectorAll("span")[1].textContent !== "👩‍💻" ||
+      graphemeItems.some((item) => !item.textContent?.includes("入力元不明・速度：不明"))) {
+    throw new Error("表示上の文字が属性境界で分割されました");
+  }
   const colorView = createAttributeView({
     id: "2", title: "", text: "あいうえお", updatedAt: "2026-01-01T00:00:00.000Z",
     spans: [

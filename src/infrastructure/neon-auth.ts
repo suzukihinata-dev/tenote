@@ -11,11 +11,21 @@ export function createNeonAuthService(authUrl: string): AuthService {
   const client = createAuthClient(url.toString());
   return {
     async currentUser() {
-      const { data } = await client.getSession();
+      const { data, error } = await client.getSession();
+      if (error) throw new Error("認証状態の取得に失敗しました");
       return data?.session && data.user?.email ? { email: data.user.email } : null;
     },
-    async signIn(email, password) { await client.signIn.email({ email, password }); },
-    async signUp(name, email, password) { await client.signUp.email({ name, email, password }); },
-    async signOut() { await client.signOut(); },
+    async signIn(email, password) {
+      const { error } = await client.signIn.email({ email, password });
+      if (error) throw new Error("ログインに失敗しました");
+    },
+    async signUp(name, email, password) {
+      const { error } = await client.signUp.email({ name, email, password });
+      if (error) throw new Error("アカウントの作成に失敗しました");
+    },
+    async signOut() {
+      const { error } = await client.signOut();
+      if (error) throw new Error("ログアウトに失敗しました");
+    },
   };
 }
