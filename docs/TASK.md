@@ -35,8 +35,6 @@
   - 完了条件：文書数、保存先、保存期間、保存操作・自動保存、障害時の復旧範囲、削除後の復旧可否、アカウント・端末間同期の要否を記載する。
 - [ ] R1-007 入力速度の測定方法と表示区分を決める @suzukihinata-dev ([#9](https://github.com/suzukihinata-dev/tenote/issues/9))
   - 完了条件：測定単位、区分の境界・色、最初の入力と長時間中断後の扱いを記載し、境界値の確認方法を定める。
-- [ ] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
-  - 完了条件：表示用の属性と詳細履歴を区別し、収集する場合の目的、粒度、保存期間、説明、削除方法を記載する。
 - [ ] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
   - 完了条件：保存する項目、外部送信の有無、必要なアクセス制御、通信・保存時の保護、利用者への説明を保存方式に応じて定義する。
 
@@ -56,12 +54,6 @@
   - 対応要件：FR-05。完了条件：入力、貼り付け、削除の各操作を元に戻し、やり直した際に本文と属性が対応する。
 - [ ] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
   - 対応要件：FR-06。完了条件：R1-007 で決めた区分の境界とその前後で、定義どおりの表示になる。
-- [ ] R1-021 入力速度や入力元が不明な範囲の表示を実装する @suzukihinata-dev ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
-  - 対応要件：FR-08。完了条件：測定値や入力元を取得できない場合に、推測せず定義済みの不明表示にする。
-- [ ] R1-022 表示の凡例と限界の説明を実装する @suzukihinata-dev ([#24](https://github.com/suzukihinata-dev/tenote/issues/24))
-  - 対応要件：FR-09。完了条件：色以外の手段でも区分を確認でき、表示が執筆者や心情の証明ではないことを画面で確認できる。
-- [ ] R1-023 本文編集時に変更されていない範囲の属性を維持する @suzukihinata-dev ([#25](https://github.com/suzukihinata-dev/tenote/issues/25))
-  - 対応要件：FR-10。完了条件：途中を置換しても前後の属性が維持され、置換部分には新しい操作に応じた属性が付く。
 - [ ] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - 対応要件：FR-11。完了条件：保存後に再読み込みして、本文と各範囲の表示を復元できる。R1-006、R1-011 の決定に従う。
 - [ ] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))
@@ -73,8 +65,6 @@
 - [ ] R1-028 基本操作のキーボード対応を実装する @suzukihinata-dev ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
   - 完了条件：文書の作成、編集、保存、削除と表示の確認をキーボードで行える。
   - 状況：保存・削除以外の操作は R1-035 として切り出して対応。保存と削除はアプリ本体で未実装のため、R1-024・R1-027 の本体統合後に確認する。
-- [ ] R1-035 編集画面の基本操作と表示の確認をキーボードで行えるようにする @suzukihinata-dev ([#55](https://github.com/suzukihinata-dev/tenote/issues/55))
-  - 完了条件：キーボードだけで、新規文書の作成、本文の編集、元に戻す・やり直し、入力属性の表示の確認、テキストの書き出しを行える。
 - [ ] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
   - 完了条件：R1-011 で決めたアクセス制御・保護・説明を実装し、確認結果を記録する。
 
