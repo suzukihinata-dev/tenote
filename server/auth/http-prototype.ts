@@ -14,6 +14,7 @@ interface SessionService {
 /** 運用時は信頼できる送信元と入力に基づき、複数インスタンスをまたいで制限すること。 */
 export interface AuthRateLimiter {
   allow(request: Request, action: "csrf" | "register" | "login" | "session" | "logout"): Promise<boolean>;
+  allowCredentials(request: Request, action: "register" | "login", username: string): Promise<boolean>;
 }
 export interface AuthHttpDependencies {
   credentials: CredentialService;
@@ -130,6 +131,8 @@ export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Req
       }
       const body = await parseBody(request);
       if (!body) return makeResponse(400, { error: "入力を確認してください" });
+      if (typeof deps.rateLimiter.allowCredentials !== "function") return makeResponse(503, { error: "現在利用できません" });
+      if (await deps.rateLimiter.allowCredentials(request, route.action, body.username) !== true) return makeResponse(429, { error: "しばらく待ってから再試行してください" });
       if (route.action === "register") {
         // 成功・既存ユーザー・入力不正で異なる応答を返すと、ID の存在が漏れる。
         // 受付を示すだけで登録成功を保証しない。利用者はログインで確認する。

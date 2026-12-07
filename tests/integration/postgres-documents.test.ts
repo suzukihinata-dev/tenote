@@ -13,6 +13,7 @@ import { createPostgresSessionRepository } from "../../server/auth/neon-sessions
 import { createCredentialService } from "../../server/auth/credentials.ts";
 import { createSessionService } from "../../server/auth/sessions.ts";
 import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
+import { createPostgresAuthRateLimiter, type AuthLimitPolicies } from "../../server/auth/postgres-rate-limit.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
@@ -36,6 +37,7 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     await first.query(await readFile(new URL("../../server/documents/sql/shares.candidate.sql", import.meta.url), "utf8"));
     await first.query(await readFile(new URL("../../server/auth/sql/credentials.candidate.sql", import.meta.url), "utf8"));
     await first.query(await readFile(new URL("../../server/auth/sql/sessions.candidate.sql", import.meta.url), "utf8"));
+    await first.query(await readFile(new URL("../../server/auth/sql/rate-limit.candidate.sql", import.meta.url), "utf8"));
     const query = (client: pg.Client) => async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
     const repo = createPostgresDocumentRepository(query(first));
     const otherRepo = createPostgresDocumentRepository(query(second));
@@ -108,7 +110,7 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     // 通信は Request/Response を直接呼び出すため、実ネットワークやブラウザの Cookie 検証ではない。
     const sessions = createSessionService(createPostgresSessionRepository(query(first)));
     const credentials = await createCredentialService(createPostgresCredentialRepository(query(first)));
-    const auth = createAuthHttpHandler({ origin: "https://tenote.test", credentials, sessions, sessionTtlMs: 600_000, rateLimiter: { async allow() { return true; } } });
+    const auth = createAuthHttpHandler({ origin: "https://tenote.test", credentials, sessions, sessionTtlMs: 600_000, rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } } });
     const documentHttp = createDocumentHttpHandler({ origin: "https://tenote.test", documents: repo, recovery, sessions });
     const shareHttp = createShareHttpHandler({ origin: "https://tenote.test", shares, sessions });
     function browser() {
@@ -152,6 +154,20 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 404);
     assert.equal((await alice("/auth/logout", {})).status, 204);
     assert.equal((await alice("/api/documents")).status, 401);
+    const limitPolicy: AuthLimitPolicies = { source: Object.fromEntries(["csrf", "register", "login", "session", "logout"].map(key => [key, { max: 2, seconds: 300 }])) as AuthLimitPolicies["source"], credential: { login: { max: 2, seconds: 300 }, register: { max: 2, seconds: 300 } } };
+    const limiterA = createPostgresAuthRateLimiter(query(first), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
+    const limiterB = createPostgresAuthRateLimiter(query(second), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
+    const limitRequest = new Request("https://tenote.test/auth/login");
+    const outcomes = await Promise.all([limiterA.allow(limitRequest, "login"), limiterB.allow(limitRequest, "login"), limiterA.allow(limitRequest, "login"), limiterB.allow(limitRequest, "login")]);
+    assert.equal(outcomes.filter(Boolean).length, 2);
+    assert.equal(await limiterA.allowCredentials(limitRequest, "login", "some-user"), true);
+    assert.equal(await limiterB.allowCredentials(limitRequest, "login", "some-user"), true);
+    assert.equal(await limiterA.allowCredentials(limitRequest, "login", "some-user"), false);
+    assert.equal(await limiterA.allowCredentials(limitRequest, "login", "other-user"), true);
+    const limitRows = await first.query("SELECT bucket_key FROM tenote_auth_limits");
+    assert.ok(limitRows.rows.every(row => /^[a-f0-9]{64}$/.test(row.bucket_key) && !row.bucket_key.includes("some-user")));
+    await first.query("UPDATE tenote_auth_limits SET expires_at = clock_timestamp() - interval '1 second'");
+    assert.equal(await limiterA.allow(limitRequest, "login"), true);
   } finally {
     await first.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await Promise.all([first.end(), second.end()]);

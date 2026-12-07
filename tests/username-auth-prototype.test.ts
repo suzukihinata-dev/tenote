@@ -16,7 +16,7 @@ function createFakeTransport(): UsernameAuthTransport {
     async deleteByTokenHash(hash) { sessions.delete(hash); },
   }, () => 1000);
   const handler = createAuthHttpHandler({ origin, sessionTtlMs: 1000, sessions: sessionService,
-    rateLimiter: { async allow() { return true; } }, credentials: {
+    rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } }, credentials: {
       async register(username, password) {
         if (typeof username !== "string" || typeof password !== "string" || users.has(username)) return null;
         users.set(username, password);

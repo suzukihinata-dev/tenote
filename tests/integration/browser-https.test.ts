@@ -14,6 +14,7 @@ import { createPostgresSessionRepository } from "../../server/auth/neon-sessions
 import { createCredentialService } from "../../server/auth/credentials.ts";
 import { createSessionService } from "../../server/auth/sessions.ts";
 import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
+import { createPostgresAuthRateLimiter } from "../../server/auth/postgres-rate-limit.ts";
 import { createPostgresDocumentRepository } from "../../server/documents/postgres-documents.ts";
 import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
 import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
@@ -38,7 +39,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await client.connect();
     await client.query(`CREATE SCHEMA "${schema}"`); schemaCreated = true;
     await client.query(`SET search_path TO "${schema}"`);
-    for (const path of ["../../server/documents/sql/documents.candidate.sql", "../../server/documents/sql/shares.candidate.sql", "../../server/auth/sql/credentials.candidate.sql", "../../server/auth/sql/sessions.candidate.sql"]) await client.query(await readFile(new URL(path, import.meta.url), "utf8"));
+    for (const path of ["../../server/documents/sql/documents.candidate.sql", "../../server/documents/sql/shares.candidate.sql", "../../server/auth/sql/credentials.candidate.sql", "../../server/auth/sql/sessions.candidate.sql", "../../server/auth/sql/rate-limit.candidate.sql"]) await client.query(await readFile(new URL(path, import.meta.url), "utf8"));
     const query = async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
     const credentials = await createCredentialService(createPostgresCredentialRepository(query));
     const sessions = createSessionService(createPostgresSessionRepository(query));
@@ -75,8 +76,9 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     const listening = vite.httpServer?.address();
     if (!listening || typeof listening === "string") throw new Error("HTTPS サーバーを起動できません");
     origin = `https://127.0.0.1:${listening.port}`;
-    // テスト専用の許可器。本番向けのアクセス頻度制限ではない。
-    auth = createAuthHttpHandler({ origin, credentials, sessions, sessionTtlMs: 600_000, rateLimiter: { async allow() { return true; } } });
+    // ローカル専用テストの固定送信元。本番では基盤が検証した送信元を使う。
+    const rateLimiter = createPostgresAuthRateLimiter(query, async () => "local-test-client", Buffer.alloc(32, 7));
+    auth = createAuthHttpHandler({ origin, credentials, sessions, sessionTtlMs: 600_000, rateLimiter });
     documentHttp = createDocumentHttpHandler({ origin, documents, recovery, sessions });
     shareHttp = createShareHttpHandler({ origin, shares, sessions });
     browser = await chromium.launch({ executablePath, headless: true });
