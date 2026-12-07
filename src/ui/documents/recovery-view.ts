@@ -63,7 +63,7 @@ export function mountRecoveryView(root: HTMLElement, repository: DocumentRecover
       return;
     }
     onRestored();
-    if (await refresh() && !disposed) status.textContent = "文書を復元しました。復元した文書を編集する前に、未保存の変更を保存してから画面を再読み込みしてください。";
+    if (await refresh() && !disposed) status.textContent = "文書を復元しました。";
   }
   load.addEventListener("click", () => { void refresh(); });
   return { destroy() { disposed = true; generation++; root.replaceChildren(); } };

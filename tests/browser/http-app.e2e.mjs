@@ -84,8 +84,11 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "文章", exact: true }).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "削除した文書を表示" }).click();
     await page.getByRole("button", { name: "「文章」を復元" }).click();
-    await page.getByText(/文書を復元しました。復元した文書を編集する前に/).waitFor();
+    await page.getByText("文書を復元しました。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "文章", exact: true }).click();
     strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
+    await page.getByLabel("本文").fill("hello again");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("保存しました。", { exact: true }).waitFor();
   } finally { await close(); }
 });

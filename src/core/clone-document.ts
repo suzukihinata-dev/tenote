@@ -8,5 +8,6 @@ export function cloneDocument(document: TenoteDocument): TenoteDocument {
     text: document.text,
     updatedAt: document.updatedAt,
     spans: document.spans.map(({ start, end, kind, speed }) => ({ start, end, kind, speed })),
+    ...(document.storageVersion !== undefined ? { storageVersion: document.storageVersion } : {}),
   };
 }
