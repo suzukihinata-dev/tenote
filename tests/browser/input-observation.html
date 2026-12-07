@@ -7,6 +7,7 @@
 <p>各操作の前に「記録を消す」を押してください。日本語入力で「きょう」を変換して「今日」と確定、変換の取り消し、複数行の貼り付けをそれぞれ試します。</p>
 <label>検証用の入力欄 <textarea id="input" rows="6" cols="50"></textarea></label>
 <button id="clear">記録を消す</button>
+<button id="sample">複数行のサンプルをコピー</button>
 <button id="copy">記録をコピー</button>
 <p id="status" role="status"></p>
 <pre id="output"></pre>
@@ -23,6 +24,10 @@ for (const name of ['compositionstart', 'compositionupdate', 'compositionend', '
   });
 }
 document.querySelector('#clear').onclick = () => { entries = []; input.value = ''; output.textContent = ''; status.textContent = ''; input.focus(); };
+document.querySelector('#sample').onclick = async () => {
+  try { await navigator.clipboard.writeText('一行目\n二行目'); status.textContent = 'サンプルをコピーしました。記録を消してから貼り付けてください。'; }
+  catch { status.textContent = 'コピーできませんでした。別の場所から複数行の文字列をコピーしてください。'; }
+};
 document.querySelector('#copy').onclick = async () => {
   try { await navigator.clipboard.writeText(JSON.stringify(entries)); status.textContent = '記録をコピーしました。'; }
   catch { status.textContent = 'コピーできませんでした。下の記録を選択してコピーしてください。'; }
