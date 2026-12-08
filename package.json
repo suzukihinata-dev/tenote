@@ -10,6 +10,7 @@
     "test:browser": "node --test --test-concurrency=1 tests/browser/*.e2e.mjs",
     "test:postgres": "node --experimental-strip-types --test tests/integration/*.test.ts",
     "measure:core": "node --experimental-strip-types scripts/measure-edit-core.ts",
+    "measure:editor": "node scripts/measure-editor-render.mjs",
     "verify:ime": "node scripts/verify-japanese-input.mjs"
   },
   "devDependencies": {
