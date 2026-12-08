@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-041 日本語変換の確定間隔と文字キー数による色分けを実装する @suzukihinata-dev ([#99](https://github.com/suzukihinata-dev/tenote/issues/99))
+  - 前回から今回の確定までの時間を今回の文字キー数で割って分類。最初の変換、キー数を取得できない場合、長い中断、編集操作の後は不明。変換中は不明色。過去の保存済み属性は元の方式のまま。Zen での確認は別途 #98 で扱う。
+
 - [x] R1-006 文書の保存と復旧の方針を決める @suzukihinata-dev ([#8](https://github.com/suzukihinata-dev/tenote/issues/8))
   - 初期版は Vercel API 経由で Neon に手動保存し、製品独自の文書数上限は設けず、プロジェクト容量・プラン上限に従う。保存済みデータが保たれない場合に成功扱いせず、最新保存版を維持する。利用者が削除した文書は720時間以内なら復元可能。同一アカウントで端末間同期する。障害時の復旧保証と運営者独自バックアップは設けず、Neon 本番の復元用履歴は6時間、公開文書上のデータバックアップは30日保持と説明する。バックアップ上の個別削除データの消去時期は未確認で、復旧時に削除前データが戻る可能性も明記 ([要件定義書](REQUIREMENTS.md))。
 - [x] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
@@ -36,7 +39,7 @@
 - [x] R1-039 日本語変換の入力速度を色分けする @suzukihinata-dev ([#92](https://github.com/suzukihinata-dev/tenote/issues/92))
   - 変換中に観測した信頼できる文字キー間隔の中央値を、変換プレビューと確定範囲へ同じ速度色として反映。候補選択・確定キーは計測から除外。単体133件・ブラウザ20件の自動テストと、Google 日本語入力で「きょう」→「今日」の実入力を確認。プレビューと確定後はともに青 (RGB 29, 78, 216)。かな入力方式で使われる1字のかなキー対応は R1-040 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #93](https://github.com/suzukihinata-dev/tenote/pull/93)、[PR #94](https://github.com/suzukihinata-dev/tenote/pull/94))。
 - [x] R1-040 かな入力のキー間隔も日本語変換の速度色に反映する @suzukihinata-dev ([#95](https://github.com/suzukihinata-dev/tenote/issues/95))
-  - 英字以外の1字キーも測定し、数字による候補選択を測定から除外。かな入力キー `か`・`な` を約258 ms間隔で実入力し、変換中・確定後とも普通の速度色 (緑) を確認。単体134件、ブラウザ20件、ビルド成功 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #95](https://github.com/suzukihinata-dev/tenote/pull/95))。
+  - 英字以外の1字キーも測定し、数字による候補選択を測定から除外。かな入力キー `か`・`な` を約258 ms間隔で実入力し、変換中・確定後とも普通の速度色 (緑) を確認。単体134件、ブラウザ20件、ビルド成功 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #96](https://github.com/suzukihinata-dev/tenote/pull/96))。
 - [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
 - [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))

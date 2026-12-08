@@ -218,14 +218,22 @@ try {
     result.committed = (await value()).slice(base.length);
     result.colorsAfterCommit = await colorSegments();
     assert(result.committed !== "" && !/[\n a-z]/.test(result.committed), `変換して確定した文字が入りませんでした: ${JSON.stringify(result.committed)}`);
-    const imeColors = new Set(["rgb(29, 78, 216)", "rgb(22, 101, 52)", "rgb(146, 64, 14)"]);
+    const unknownColor = "rgb(75, 85, 99)";
     const preview = result.colorsDuringComposition.find(segment => segment.text === result.composing);
     const committed = result.colorsAfterCommit.find(segment => segment.text === result.committed);
-    assert(preview && imeColors.has(preview.color),
-      `変換中の文字に速度色が付きませんでした: ${JSON.stringify(preview)}`);
-    assert(committed && committed.color === preview.color,
-      `確定した日本語に変換中と同じ速度色が付きませんでした: ${JSON.stringify(committed)}`);
+    assert(preview && preview.color === unknownColor,
+      `変換中の文字が不明色ではありません: ${JSON.stringify(preview)}`);
+    assert(committed && committed.color === unknownColor,
+      `最初の変換が不明色ではありません: ${JSON.stringify(committed)}`);
     if (colorOnly) {
+      await compose(readingForColorCheck);
+      await press(keyCodes.return);
+      await sleep(600);
+      result.secondCommitted = (await value()).slice(result.committed.length);
+      result.colorsAfterSecondCommit = await colorSegments();
+      const second = result.colorsAfterSecondCommit.find(segment => segment.text === result.secondCommitted);
+      assert(result.secondCommitted && second && second.color !== unknownColor,
+        `2回目の変換が速度色になりませんでした: ${JSON.stringify(result.colorsAfterSecondCommit)}`);
       const keydowns = (await entries()).filter(entry => entry.seq > lastSequenceBeforeComposition &&
         entry.kind === "event" && entry.field === "本文" && entry.type === "keydown" && entry.trusted &&
         Array.from(entry.key ?? "").length === 1 && !/\s/u.test(entry.key) && !/^\p{Number}$/u.test(entry.key));

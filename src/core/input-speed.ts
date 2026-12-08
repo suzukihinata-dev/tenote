@@ -38,42 +38,48 @@ export function createInputSpeedTracker(): {
   };
 }
 
-/** 日本語変換の一まとまりを、変換中に観測した文字キー間隔の中央値で分類する。 */
-export function classifyCompositionKeyIntervals(times: readonly number[]): SpeedBand {
-  if (times.length < 2 || times.some(time => !Number.isFinite(time))) return "unknown";
-  const intervals: number[] = [];
-  for (let index = 1; index < times.length; index++) {
-    const elapsed = times[index] - times[index - 1];
-    if (elapsed <= 0 || elapsed >= SPEED_INTERVAL_MS.pause) return "unknown";
-    intervals.push(elapsed);
-  }
-  intervals.sort((a, b) => a - b);
-  const middle = Math.floor(intervals.length / 2);
-  const median = intervals.length % 2 ? intervals[middle] : (intervals[middle - 1] + intervals[middle]) / 2;
-  return classifyInputInterval(0, median);
-}
-
-/** 変換中に届く文字キーの時刻を保持し、長い休止を越えて以前の速度を使わない。 */
+/** 確定時刻と文字キー数を用いる。5秒以上の操作間隔があれば今回を不明にする。 */
 export function createCompositionSpeedTracker(): {
   start(firstTime?: number): void;
-  record(time: number): SpeedBand;
-  current(): SpeedBand;
+  record(time: number): void;
+  unavailable(): void;
+  removeLast(): void;
+  commit(time: number): SpeedBand;
+  cancel(): void;
   reset(): void;
 } {
-  let times: number[] = [];
+  let previousCommit: number | null = null;
+  let lastActivity: number | null = null;
+  let count = 0;
+  let interrupted = false;
+  let activityTimes: number[] = [];
+  const record = (time: number): void => {
+    if (!Number.isFinite(time) || (lastActivity !== null && (time < lastActivity || time - lastActivity >= SPEED_INTERVAL_MS.pause))) interrupted = true;
+    lastActivity = time;
+    activityTimes.push(time);
+    count++;
+  };
   return {
-    start(firstTime): void { times = firstTime !== undefined && Number.isFinite(firstTime) ? [firstTime] : []; },
-    record(time): SpeedBand {
-      const previous = times.at(-1);
-      if (!Number.isFinite(time)) { times = []; return "unknown"; }
-      if (previous !== undefined) {
-        const elapsed = time - previous;
-        if (elapsed <= 0 || elapsed >= SPEED_INTERVAL_MS.pause) times = [];
-      }
-      times.push(time);
-      return classifyCompositionKeyIntervals(times);
+    start(firstTime): void {
+      count = 0; interrupted = false; lastActivity = previousCommit; activityTimes = [];
+      if (firstTime !== undefined) record(previousCommit !== null && firstTime < previousCommit && previousCommit - firstTime < 50 ? previousCommit : firstTime);
     },
-    current(): SpeedBand { return classifyCompositionKeyIntervals(times); },
-    reset(): void { times = []; },
+    record,
+    unavailable(): void { interrupted = true; },
+    removeLast(): void {
+      if (count === 0) return;
+      activityTimes.pop(); count--;
+      lastActivity = activityTimes.at(-1) ?? previousCommit;
+    },
+    commit(time): SpeedBand {
+      const elapsed = previousCommit === null ? NaN : time - previousCommit;
+      const valid = Number.isFinite(time) && lastActivity !== null && time >= lastActivity && time - lastActivity < SPEED_INTERVAL_MS.pause && !interrupted && count > 0 && elapsed > 0;
+      const result = valid ? classifyInputInterval(0, elapsed / count) : "unknown";
+      previousCommit = Number.isFinite(time) ? time : null;
+      lastActivity = null; count = 0; interrupted = false;
+      return result;
+    },
+    cancel(): void { previousCommit = null; lastActivity = null; count = 0; interrupted = false; },
+    reset(): void { previousCommit = null; lastActivity = null; count = 0; interrupted = false; },
   };
 }
