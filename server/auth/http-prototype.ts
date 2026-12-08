@@ -89,7 +89,7 @@ async function parseBody(request: Request): Promise<{ username: string; password
   finally { reader.releaseLock(); }
 }
 
-/** 認証 HTTP 処理。分離した Neon ブランチで結合確認済み。公開 Vercel 環境は未確認。 */
+/** 認証 HTTP 処理。分離 Neon ブランチと Vercel 本番 API で主要操作を確認済み。送信元制限の実動作は未確認。 */
 export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Request) => Promise<Response> {
   const origin = new URL(deps.origin);
   if (origin.protocol !== "https:" || origin.origin !== deps.origin || origin.username || origin.password ||
