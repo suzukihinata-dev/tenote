@@ -20,6 +20,8 @@
   - 新規文書の編集画面で、選択範囲を直接入力・複数行の貼り付け・改行・入力元を特定しない挿入で置き換え、選択範囲を削除して入力した際に、前後の属性と表示が保たれ、置換部分に操作に応じた属性が付くことをブラウザで確認。元に戻す・やり直しでも本文と属性を一体で戻す。保存済み文書を開いてからの同じ確認は R1-024。
 - [x] R1-035 編集画面の基本操作と表示の確認をキーボードで行えるようにする @suzukihinata-dev ([#55](https://github.com/suzukihinata-dev/tenote/issues/55))
   - R1-028 のうち保存・削除以外の部分。ログイン後に「新しい文書」へ、新規文書の作成後に本文へ、ログアウト後にログイン欄の最初の入力欄へフォーカスを移す。マウスを使わずに作成・編集・元に戻す・やり直し・表示の確認・テキストの書き出し・破棄の確認・ログアウトと再ログインができることを実ブラウザで確認。保存・削除のキーボード対応は R1-028 で R1-024・R1-027 の後に確認する。スクリーンリーダーでの読み上げは未確認。
+- [x] R1-037 閲覧用 URL による文書共有を実装する @suzukihinata-dev ([#63](https://github.com/suzukihinata-dev/tenote/issues/63))
+  - 固定版・最新版の共有、所有者による作成・停止、未ログイン閲覧、削除中の非公開と復元後の再公開を実装。期限付き・スキーマ限定 Neon ブランチで認証・HTTP・Chromium と接続して確認し、別アカウントの権限拒否を実 PostgreSQL で検証。独立した2 DB 接続による同時作成と同一リンクの同時停止も確認し、3件の Neon 結合試験が成功 ([受け入れ確認](ACCEPTANCE-CHECK.md)、[PR #64](https://github.com/suzukihinata-dev/tenote/pull/64)、[PR #67](https://github.com/suzukihinata-dev/tenote/pull/67))。Vercel 公開環境と本番 IP 判定は未確認。
 - [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
 - [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))
