@@ -35,13 +35,17 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   }
   root.innerHTML = `
     <main class="shell">
-      <h1>tenote</h1>
-      <p>執筆過程を振り返るためのアプリ</p>
-      <section aria-labelledby="status-title">
+      <header class="app-header">
+        <p class="app-kicker">YOUR WORDS, YOUR PACE</p>
+        <h1>tenote</h1>
+        <p class="app-description">書く時間を、あとから振り返る。</p>
+        <p class="app-intro">入力の速さや貼り付けた部分を色で見ながら、あなたの言葉を残せます。</p>
+      </header>
+      <section class="account-panel" aria-labelledby="status-title">
         <h2 id="status-title">アカウント</h2>
         <div data-auth></div>
       </section>
-      <section data-documents hidden aria-labelledby="document-title">
+      <section class="documents-panel" data-documents hidden aria-labelledby="document-title">
         <h2 id="document-title">文書</h2>
         <div data-workspace></div>
         <div data-recovery></div>
