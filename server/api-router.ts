@@ -30,13 +30,12 @@ export async function createApiRouter(options: ApiRouterOptions): Promise<(reque
       return auth(new Request(url, request));
     }
     if (url.pathname === "/api/documents") return documentHttp(request);
-    if (url.pathname === "/api/shared") {
+    if (url.pathname === "/api/shared" || url.pathname === "/api/shares") {
       try {
         if (!await rateLimiter.allow(request, "share")) return new Response(JSON.stringify({ error: "しばらく待ってから再試行してください" }), { status: 429, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "300" } });
       } catch { return new Response(JSON.stringify({ error: "現在利用できません" }), { status: 503, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
       return shareHttp(request);
     }
-    if (url.pathname === "/api/shares") return shareHttp(request);
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   };
 }
