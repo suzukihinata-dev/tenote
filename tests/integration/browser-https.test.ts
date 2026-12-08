@@ -9,17 +9,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { createServer, type ViteDevServer } from "vite";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { createPostgresCredentialRepository } from "../../server/auth/neon-credentials.ts";
-import { createPostgresSessionRepository } from "../../server/auth/neon-sessions.ts";
-import { createCredentialService } from "../../server/auth/credentials.ts";
-import { createSessionService } from "../../server/auth/sessions.ts";
-import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
-import { createPostgresAuthRateLimiter } from "../../server/auth/postgres-rate-limit.ts";
-import { createPostgresDocumentRepository } from "../../server/documents/postgres-documents.ts";
-import { createPostgresRecoveryRepository } from "../../server/documents/postgres-recovery.ts";
-import { createPostgresShareRepository } from "../../server/documents/postgres-shares.ts";
-import { createDocumentHttpHandler } from "../../server/documents/http-prototype.ts";
-import { createShareHttpHandler } from "../../server/documents/share-http-prototype.ts";
+import { createApiRouter } from "../../server/api-router.ts";
 import { validateTestDatabase } from "./validate-test-database.ts";
 
 const address = process.env.TENOTE_TEST_DATABASE_URL;
@@ -41,17 +31,10 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await client.query(`SET search_path TO "${schema}"`);
     for (const path of ["../../server/documents/sql/documents.candidate.sql", "../../server/documents/sql/shares.candidate.sql", "../../server/auth/sql/credentials.candidate.sql", "../../server/auth/sql/sessions.candidate.sql", "../../server/auth/sql/rate-limit.candidate.sql"]) await client.query(await readFile(new URL(path, import.meta.url), "utf8"));
     const query = async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
-    const credentials = await createCredentialService(createPostgresCredentialRepository(query));
-    const sessions = createSessionService(createPostgresSessionRepository(query));
-    const documents = createPostgresDocumentRepository(query);
-    const recovery = createPostgresRecoveryRepository(query);
-    const shares = createPostgresShareRepository(query);
     const key = join(folder, "key.pem"); const cert = join(folder, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=localhost"], { stdio: "ignore" });
     let origin = "";
-    let auth!: ReturnType<typeof createAuthHttpHandler>;
-    let documentHttp!: ReturnType<typeof createDocumentHttpHandler>;
-    let shareHttp!: ReturnType<typeof createShareHttpHandler>;
+    let router!: Awaited<ReturnType<typeof createApiRouter>>;
     vite = await createServer({ configFile: false, cacheDir: join(folder, "vite-cache"), server: { host: "127.0.0.1", port: 0, https: { key: await readFile(key), cert: await readFile(cert) } }, plugins: [{ name: "test-only-http-handlers", configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith("/auth/") && !req.url?.startsWith("/api/")) return next();
@@ -65,7 +48,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
           }
           const body = Buffer.concat(chunks);
           const request = new Request(`${origin}${req.url}`, { method: req.method, headers, ...(body.length ? { body } : {}) });
-          const response = await (req.url!.startsWith("/auth/") ? auth(request) : req.url!.startsWith("/api/documents") ? documentHttp(request) : shareHttp(request));
+          const response = await router(request);
           res.statusCode = response.status;
           response.headers.forEach((value, name) => res.setHeader(name, value));
           res.end(Buffer.from(await response.arrayBuffer()));
@@ -77,10 +60,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     if (!listening || typeof listening === "string") throw new Error("HTTPS サーバーを起動できません");
     origin = `https://127.0.0.1:${listening.port}`;
     // ローカル専用テストの固定送信元。本番では基盤が検証した送信元を使う。
-    const rateLimiter = createPostgresAuthRateLimiter(query, async () => "local-test-client", Buffer.alloc(32, 7));
-    auth = createAuthHttpHandler({ origin, credentials, sessions, sessionTtlMs: 600_000, rateLimiter });
-    documentHttp = createDocumentHttpHandler({ origin, documents, recovery, sessions });
-    shareHttp = createShareHttpHandler({ origin, shares, sessions });
+    router = await createApiRouter({ origin, query, clientIdentity: async () => "local-test-client", secret: Buffer.alloc(32, 7), sessionTtlMs: 600_000 });
     browser = await chromium.launch({ executablePath, headless: true });
     const author = await browser.newContext({ ignoreHTTPSErrors: true });
     const reader = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -92,7 +72,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
         const path = "/src/ui/app.ts";
         const { mountApp } = await import(path);
         document.body.replaceChildren(document.createElement("div"));
-        mountApp(document.querySelector("div"), { experimentalHttpTransport: (url: string, init: RequestInit) => fetch(url, { ...init, credentials: "same-origin" }) });
+        mountApp(document.querySelector("div"), { experimentalHttpTransport: (url: string, init: RequestInit) => fetch(url.startsWith("/auth/") ? `/api/auth-${url.slice(6)}` : url, { ...init, credentials: "same-origin" }) });
       });
     };
     await page.goto(origin); await mount(page);

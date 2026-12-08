@@ -21,6 +21,7 @@ export interface AppOptions {
   now?: () => number;
   /** 明示的に注入したときだけ使う、未公開の統合試験用接続。 */
   experimentalHttpTransport?: DocumentTransport;
+  storageExplanation?: string;
 }
 
 /**
@@ -88,7 +89,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       now: () => new Date().toISOString(),
       confirmDiscard,
       headingLevel: "h3",
-      ...(options.experimentalHttpTransport ? { storageExplanation: "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
+      ...(options.experimentalHttpTransport ? { storageExplanation: options.storageExplanation ?? "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
       recoveryAvailable: Boolean(options.experimentalHttpTransport),
       ...(options.experimentalHttpTransport ? { onShare: (document: TenoteDocument) => {
         shareView?.destroy();

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && vite build",
     "test": "tsc --noEmit --project tsconfig.tests.json && node --experimental-strip-types --test tests/*.test.ts",
     "test:browser": "node --test --test-concurrency=1 tests/browser/*.e2e.mjs",
     "test:postgres": "node --experimental-strip-types --test tests/integration/*.test.ts",
@@ -25,6 +25,7 @@
   "dependencies": {
     "@neon/neon-js": "^0.10.2",
     "@neondatabase/serverless": "^1.2.2",
-    "@node-rs/argon2": "^2.2.2"
+    "@node-rs/argon2": "^2.2.2",
+    "@vercel/functions": "^3.12.1"
   }
 }
