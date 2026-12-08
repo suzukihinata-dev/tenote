@@ -55,6 +55,15 @@ test("直接入力の間隔を表示し、編集後は計測をリセットす�
     await page.keyboard.type("g");
     deepStrictEqual((await page.evaluate(() => window.current.spans)).at(-1),
       { start: 5, end: 6, kind: "typed", speed: "unknown" });
+    deepStrictEqual(await page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
+      color: getComputedStyle(item).color, text: item.textContent,
+    }))), [
+      { color: "rgb(75, 85, 99)", text: "a" },
+      { color: "rgb(29, 78, 216)", text: "b" },
+      { color: "rgb(22, 101, 52)", text: "cd" },
+      { color: "rgb(146, 64, 14)", text: "e" },
+      { color: "rgb(75, 85, 99)", text: "g" },
+    ]);
   } finally {
     if (browser) await browser.close();
     await server.close();

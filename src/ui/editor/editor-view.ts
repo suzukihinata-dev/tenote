@@ -1,5 +1,7 @@
 import type { EditorViewProps } from "../../contracts/editor.ts";
 import { getConfirmedReplacement, type ConfirmedReplacement } from "./observed-edit.ts";
+import { getAttributeSegments } from "./attribute-view.ts";
+import { findAttributeCategory } from "./attribute-style.ts";
 import { createTextExportButton } from "./text-export.ts";
 
 export interface EditorObservation {
@@ -31,16 +33,43 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   const element = document.createElement("section");
   const label = document.createElement("label");
   const textarea = document.createElement("textarea");
+  const textSurface = document.createElement("span");
+  const colorLayer = document.createElement("span");
   label.textContent = "本文";
   textarea.setAttribute("aria-label", "本文");
   textarea.rows = 15;
   // ラベルを入力欄の上に置く。インラインのままだと後続のボタンが入力欄に重なる。
   label.style.display = "grid";
   label.style.gap = ".25rem";
+  textSurface.style.position = "relative";
+  textSurface.style.display = "block";
   textarea.style.width = "100%";
   textarea.style.boxSizing = "border-box";
   textarea.style.font = "inherit";
-  label.append(textarea);
+  textarea.style.position = "relative";
+  textarea.style.zIndex = "1";
+  textarea.style.color = "transparent";
+  textarea.style.caretColor = "#1c2630";
+  textarea.style.backgroundColor = "transparent";
+  textarea.style.webkitTextFillColor = "transparent";
+  colorLayer.setAttribute("aria-hidden", "true");
+  colorLayer.dataset.attributeColorLayer = "";
+  colorLayer.style.position = "absolute";
+  colorLayer.style.inset = "0";
+  colorLayer.style.overflow = "hidden";
+  colorLayer.style.pointerEvents = "none";
+  colorLayer.style.whiteSpace = "pre-wrap";
+  colorLayer.style.overflowWrap = "break-word";
+  colorLayer.style.font = "inherit";
+  colorLayer.style.padding = "2px";
+  colorLayer.style.lineHeight = "normal";
+  colorLayer.style.tabSize = "8";
+  colorLayer.style.color = "#1c2630";
+  colorLayer.style.border = "1px solid transparent";
+  colorLayer.style.boxSizing = "border-box";
+  colorLayer.style.zIndex = "0";
+  textSurface.append(colorLayer, textarea);
+  label.append(textSurface);
   const saveButton = document.createElement("button");
   saveButton.type = "button";
   saveButton.textContent = "保存";
@@ -80,12 +109,36 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     props.onTextChange(after);
   };
   const onSave = (): void => props.onSave();
+  const syncColorLayerScroll = (): void => {
+    colorLayer.scrollTop = textarea.scrollTop;
+    colorLayer.scrollLeft = textarea.scrollLeft;
+  };
+  const renderColorLayer = (documentData: NonNullable<EditorViewProps["state"]["document"]> | null): void => {
+    colorLayer.replaceChildren();
+    if (!documentData || documentData.text.length === 0) return;
+    const mirrorStyle = textarea.ownerDocument.defaultView?.getComputedStyle(textarea);
+    if (mirrorStyle) {
+      for (const property of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing",
+        "wordSpacing", "textIndent", "textTransform", "tabSize", "paddingTop", "paddingRight", "paddingBottom",
+        "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"] as const) {
+        colorLayer.style[property] = mirrorStyle[property];
+      }
+    }
+    for (const segment of getAttributeSegments(documentData)) {
+      const text = document.createElement("span");
+      text.style.color = findAttributeCategory(segment.kind, segment.speed).color;
+      text.textContent = segment.text;
+      colorLayer.append(text);
+    }
+    syncColorLayerScroll();
+  };
   textarea.addEventListener("input", onInput);
   textarea.addEventListener("beforeinput", onBeforeInput);
   textarea.addEventListener("keydown", onKeyDown);
   textarea.addEventListener("keyup", clearDirectKey);
   textarea.addEventListener("blur", clearDirectKey);
   textarea.addEventListener("compositionstart", clearDirectKey);
+  textarea.addEventListener("scroll", syncColorLayerScroll);
   saveButton.addEventListener("click", onSave);
 
   function update(nextProps: EditorViewProps): void {
@@ -96,6 +149,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     props = nextProps;
     const currentDocument = props.state.document;
     exportButton.update(currentDocument);
+    renderColorLayer(currentDocument);
     textarea.disabled = currentDocument === null;
     saveButton.disabled = currentDocument === null || props.state.saveStatus === "saving";
     const text = currentDocument?.text ?? "";
@@ -115,6 +169,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
       textarea.removeEventListener("keyup", clearDirectKey);
       textarea.removeEventListener("blur", clearDirectKey);
       textarea.removeEventListener("compositionstart", clearDirectKey);
+      textarea.removeEventListener("scroll", syncColorLayerScroll);
       saveButton.removeEventListener("click", onSave);
       exportButton.destroy();
       element.remove();
