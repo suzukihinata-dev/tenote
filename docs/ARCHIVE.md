@@ -32,7 +32,9 @@
 - [x] R1-037 閲覧用 URL による文書共有を実装する @suzukihinata-dev ([#63](https://github.com/suzukihinata-dev/tenote/issues/63))
   - 固定版・最新版の共有、所有者による作成・停止、未ログイン閲覧、削除中の非公開と復元後の再公開を実装。期限付き・スキーマ限定 Neon ブランチで認証・HTTP・Chromium と接続して確認し、別アカウントの権限拒否を実 PostgreSQL で検証。独立した2 DB 接続による同時作成と同一リンクの同時停止も確認し、3件の Neon 結合試験が成功 ([受け入れ確認](ACCEPTANCE-CHECK.md)、[PR #64](https://github.com/suzukihinata-dev/tenote/pull/64)、[PR #67](https://github.com/suzukihinata-dev/tenote/pull/67)、[PR #71](https://github.com/suzukihinata-dev/tenote/pull/71))。Vercel 公開環境と本番 IP 判定は未確認。
 - [x] R1-038 日本語変換中の色プレビューを表示する @suzukihinata-dev ([#89](https://github.com/suzukihinata-dev/tenote/issues/89))
-  - IME の変換中に本文の表示層が古い文書のままで仮文字列を描画していなかった問題を修正。確定前の文書を変えず、仮文字列を不明色で表示し、確定後の本文と属性を維持することを自動テストと Google 日本語入力の実機で確認 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md))。
+  - IME の変換中に本文の表示層が古い文書のままで仮文字列を描画していなかった問題を修正。確定前の文書を変えず仮文字列を表示する処理を追加。速度色の表示は R1-039 で対応。
+- [x] R1-039 日本語変換の入力速度を色分けする @suzukihinata-dev ([#92](https://github.com/suzukihinata-dev/tenote/issues/92))
+  - 変換中に観測した信頼できるローマ字キー間隔の中央値を、変換プレビューと確定範囲へ同じ速度色として反映。候補選択・確定キーは計測から除外。単体133件・ブラウザ20件の自動テストと、Google 日本語入力で「きょう」→「今日」の実入力を確認。プレビューと確定後はともに青 (RGB 29, 78, 216)。速度区分は変換範囲単位の推定で、文字ごとの時間を表さない ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #93](https://github.com/suzukihinata-dev/tenote/pull/93)、[PR #94](https://github.com/suzukihinata-dev/tenote/pull/94))。
 - [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
 - [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))

@@ -11,7 +11,7 @@ export function replaceText(
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > document.text.length) {
     throw new RangeError("置換範囲が本文の範囲外です");
   }
-  if (attribute.kind !== "typed" && attribute.speed !== "unknown") {
+  if (attribute.kind !== "typed" && attribute.kind !== "ime" && attribute.speed !== "unknown") {
     throw new RangeError("直接入力以外の速度は不明である必要があります");
   }
   const delta = text.length - (end - start);

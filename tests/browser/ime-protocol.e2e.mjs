@@ -35,7 +35,7 @@ test("ブラウザの変換操作を自動実行し確定・取消しを確認�
     await page.waitForFunction(() => JSON.parse(document.querySelector("#result").textContent).text === "前今日後");
     deepStrictEqual(JSON.parse(await page.locator("#result").textContent()).spans, [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
-      { start: 1, end: 3, kind: "unknown", speed: "unknown" },
+      { start: 1, end: 3, kind: "ime", speed: "unknown" },
       { start: 3, end: 4, kind: "pasted", speed: "unknown" },
     ]);
     await page.getByRole("button", { name: "初期状態に戻す" }).click();
@@ -51,10 +51,10 @@ test("ブラウザの変換操作を自動実行し確定・取消しを確認�
     await field.evaluate(el => el.setSelectionRange(1, 2));
     await set("ご");
     await protocol.send("Input.insertText", { text: "後" });
-    await page.waitForFunction(() => JSON.parse(document.querySelector("#result").textContent).spans[1]?.kind === "unknown");
+    await page.waitForFunction(() => JSON.parse(document.querySelector("#result").textContent).spans[1]?.kind === "ime");
     deepStrictEqual(JSON.parse(await page.locator("#result").textContent()).spans, [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
-      { start: 1, end: 2, kind: "unknown", speed: "unknown" },
+      { start: 1, end: 2, kind: "ime", speed: "unknown" },
     ]);
     // 確定の直後に続けて入力した文字は、確定文字に含めず直接入力として扱う。
     await page.getByRole("button", { name: "初期状態に戻す" }).click();
@@ -67,7 +67,7 @@ test("ブラウザの変換操作を自動実行し確定・取消しを確認�
     await page.waitForFunction(() => JSON.parse(document.querySelector("#result").textContent).text === "前今日x後");
     deepStrictEqual(JSON.parse(await page.locator("#result").textContent()).spans, [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
-      { start: 1, end: 3, kind: "unknown", speed: "unknown" },
+      { start: 1, end: 3, kind: "ime", speed: "unknown" },
       { start: 3, end: 4, kind: "typed", speed: "unknown" },
       { start: 4, end: 5, kind: "pasted", speed: "unknown" },
     ]);

@@ -13,6 +13,7 @@ const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Ch
 const unknownColor = "rgb(75, 85, 99)";
 const range = (label, text) => ({ label, color: unknownColor, text });
 const sourceUnknown = (text) => range("入力元不明・速度：不明：", text);
+const imeUnknown = (text) => range("日本語変換・速度：不明：", text);
 const speedUnknown = (text) => range("直接入力・速度：不明：", text);
 const pasted = (text) => range("貼り付け・速度：不明：", text);
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -77,7 +78,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     // キー操作と一致しない挿入は、直接入力と判定せず入力元を不明にする。
     await page.keyboard.insertText("あ");
     deepStrictEqual((await ranges()).at(-1), sourceUnknown("あ"));
-    // 変換中は文書を変えず、確定した文字は入力元も速度も不明にする。
+    // 変換中は文書を変えず、計測できない確定範囲は日本語変換・速度不明にする。
     const protocol = await context.newCDPSession(page);
     const compose = (text) => protocol.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
     await compose("きょう");
@@ -86,7 +87,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     deepStrictEqual((await ranges()).at(-1), sourceUnknown("あ"));
     await protocol.send("Input.insertText", { text: "今日" });
     await page.waitForFunction(() => window.current.text.endsWith("あ今日"));
-    deepStrictEqual((await ranges()).at(-1), sourceUnknown("あ今日"));
+    deepStrictEqual((await ranges()).slice(-2), [sourceUnknown("あ"), imeUnknown("今日")]);
     // 取り消しでは確定済みの本文も属性も変えない。
     const beforeCancel = await ranges();
     await compose("きょう");
