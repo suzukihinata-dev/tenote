@@ -78,6 +78,7 @@ export class DocumentList {
   private render(): void {
     const doc = this.root.ownerDocument;
     const section = doc.createElement("section");
+    section.className = "document-list";
     section.setAttribute("aria-label", "保存した文書");
     const heading = doc.createElement(this.options.headingLevel ?? "h2");
     heading.textContent = "保存した文書";
@@ -91,15 +92,26 @@ export class DocumentList {
       section.append(empty);
     } else {
       const list = doc.createElement("ul");
+      list.className = "document-list__items";
       for (const document of this.documents) {
         const item = doc.createElement("li");
         const name = document.title.trim() || "無題の文書";
-        item.append(this.button(name, () => this.actions.onOpen(document.id)));
+        const open = this.button(name, () => this.actions.onOpen(document.id));
+        open.className = "document-list__open";
+        item.append(open);
         // 無題の文書を見分けられるよう、更新日時を添える。
         const updated = doc.createElement("time");
         updated.dateTime = document.updatedAt;
         updated.textContent = formatTimestamp(document.updatedAt);
         item.append(updated);
+        const excerpt = document.text.replace(/\s+/g, " ").trim();
+        if (excerpt) {
+          const preview = doc.createElement("p");
+          preview.className = "document-list__preview";
+          const characters = Array.from(excerpt);
+          preview.textContent = characters.slice(0, 90).join("") + (characters.length > 90 ? "…" : "");
+          item.append(preview);
+        }
         if (this.actions.onShare) {
           const share = this.button("共有", () => this.actions.onShare?.(structuredClone(document)));
           share.setAttribute("aria-label", `「${name}」を共有`);
