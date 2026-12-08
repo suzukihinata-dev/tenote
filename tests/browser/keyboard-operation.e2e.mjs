@@ -22,7 +22,9 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "body");
 
     // Tab で「新しい文書」へ移動し、Enter で作る。作成直後に本文へフォーカスが移り、そのまま入力できる。
-    await tab("ログアウト");
+    await tab("文書");
+    await tab("入力の特徴");
+    await tab("アカウント");
     await tab("新しい文書");
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
@@ -35,13 +37,19 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await field.inputValue(), "abc");
 
     // 表示の確認は文字で行える。見出しから限界・凡例へ移動でき、各範囲の前に区分が書かれている。
+    await page.locator('[data-view-button="attributes"]').focus();
+    await page.keyboard.press("Enter");
     deepStrictEqual(await page.getByRole("heading").allTextContents(),
-      ["tenote", "アカウント", "文書", "保存した文書", "入力の特徴", "表示の限界", "範囲ごとの表示", "凡例"]);
+      ["tenote", "入力の特徴", "表示の限界", "範囲ごとの表示", "凡例"]);
     const shown = await ranges();
     strictEqual(shown.map(item => item.text).join(""), "abc");
     strictEqual(shown[0].label, "直接入力・速度：不明：");
     for (const item of shown.slice(1)) strictEqual(/^直接入力・速度：(速い|普通|遅い|不明)：$/.test(item.label), true);
     strictEqual(await page.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).count(), 1);
+    await page.locator('[data-view-button="documents"]').focus();
+    await page.keyboard.press("Enter");
+    strictEqual(await field.inputValue(), "abc");
+    await field.focus();
 
     // Tab で「テキストを書き出す」へ移動し、Enter で書き出す。
     await tab("テキストを書き出す");
@@ -113,7 +121,9 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await back("「無題の文書」を削除");
     await back("無題の文書");
     await back("新しい文書");
-    await back("ログアウト");
+    await back("アカウント");
+    await page.keyboard.press("Enter");
+    await tab("ログアウト");
     page.once("dialog", async dialog => { const message = dialog.message(); await dialog.dismiss(); strictEqual(message, signOutQuestion); });
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "ログアウト");
@@ -131,7 +141,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.type("test-password");
     await tab("ログイン");
     await page.keyboard.press("Enter");
-    await page.getByText(/test@example.invalid でログイン中/).waitFor();
+    await page.getByText(/test@example.invalid でログイン中/).waitFor({ state: "attached" });
     await page.getByRole("button", { name: "無題の文書", exact: true }).waitFor();
     strictEqual(await focused(), "新しい文書");
     await tab("無題の文書");

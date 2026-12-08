@@ -26,7 +26,10 @@ test("認証後に新規文書を作り、本文を編集し元に戻せる", { 
     await field.evaluate(el => el.setSelectionRange(1, 1));
     await page.keyboard.press(`${modifier}+v`);
     strictEqual(await field.inputValue(), "a貼付\n二行\n日本語c");
+    await page.locator('[data-view-button="attributes"]').click();
     await page.getByText("貼り付け・速度：不明：", { exact: true }).waitFor();
+    await page.locator('[data-view-button="documents"]').click();
+    await field.focus();
     await page.keyboard.press(`${modifier}+z`);
     strictEqual(await field.inputValue(), "a\n日本語c");
     // 保存はブラウザ内の暫定な保存先へ行う。編集画面自身の保存ボタンは出さず、文書管理のものを一つだけ出す。
@@ -35,6 +38,7 @@ test("認証後に新規文書を作り、本文を編集し元に戻せる", { 
 
     // 保存していない変更があるままログアウトするときは確認を求められる。キャンセルすると編集を続けられる。
     const question = "保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？";
+    await page.locator('[data-view-button="account"]').click();
     page.once("dialog", async dialog => { strictEqual(dialog.message(), question); await dialog.dismiss(); });
     await page.getByRole("button", { name: "ログアウト" }).click();
     strictEqual(await field.inputValue(), "a\n日本語c");

@@ -35,30 +35,66 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   }
   root.innerHTML = `
     <main class="shell">
-      <h1>tenote</h1>
-      <p>執筆過程を振り返るためのアプリ</p>
-      <section aria-labelledby="status-title">
+      <header class="app-header">
+        <p class="app-kicker">YOUR WORDS, YOUR PACE</p>
+        <h1>tenote</h1>
+        <p class="app-description">書く時間を、あとから振り返る。</p>
+        <p class="app-intro">入力の速さや貼り付けた部分を色で見ながら、あなたの言葉を残せます。</p>
+        <nav class="app-nav" aria-label="機能の切り替え">
+          <button type="button" data-view-button="documents">文書</button>
+          <button type="button" data-view-button="attributes">入力の特徴</button>
+          <button type="button" data-view-button="recovery" hidden>削除した文書</button>
+          <button type="button" data-view-button="sharing" hidden>共有</button>
+          <button type="button" data-view-button="account">アカウント</button>
+        </nav>
+      </header>
+      <section class="account-panel" data-view="account" aria-labelledby="status-title">
         <h2 id="status-title">アカウント</h2>
         <div data-auth></div>
       </section>
-      <section data-documents hidden aria-labelledby="document-title">
+      <section class="documents-panel" data-documents data-view="documents" hidden aria-labelledby="document-title">
         <h2 id="document-title">文書</h2>
         <div data-workspace></div>
-        <div data-recovery></div>
-        <div data-sharing></div>
       </section>
+      <section class="documents-panel" data-view="attributes" hidden aria-label="入力の特徴">
+        <p data-attributes-empty>文書を開くと、入力の特徴を確認できます。</p>
+        <div data-attributes></div>
+      </section>
+      <section class="documents-panel" data-view="recovery" hidden aria-label="削除した文書"><div data-recovery></div></section>
+      <section class="documents-panel" data-view="sharing" hidden aria-label="共有"><div data-sharing></div></section>
     </main>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
   const statusTitle = root.querySelector<HTMLElement>("#status-title")!;
-  const documents = root.querySelector<HTMLElement>("[data-documents]")!;
   const workspaceRoot = root.querySelector<HTMLElement>("[data-workspace]")!;
   const recoveryRoot = root.querySelector<HTMLElement>("[data-recovery]")!;
   const sharingRoot = root.querySelector<HTMLElement>("[data-sharing]")!;
+  const attributeRoot = root.querySelector<HTMLElement>("[data-attributes]")!;
+  const attributeEmpty = root.querySelector<HTMLElement>("[data-attributes-empty]")!;
+  const navButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-view-button]"));
+  const panels = Array.from(root.querySelectorAll<HTMLElement>("[data-view]"));
   const dom = root.ownerDocument;
   const win = dom.defaultView;
   let workspace: DocumentWorkspace | null = null;
   let recoveryView: { destroy(): void } | null = null;
   let shareView: { destroy(): void } | null = null;
+  type View = "documents" | "attributes" | "recovery" | "sharing" | "account";
+  let signedIn = false;
+  let sharingAvailable = false;
+  const showView = (view: View): void => {
+    if (view !== "account" && !signedIn) view = "account";
+    if (view === "recovery" && !options.httpTransport) view = "documents";
+    if (view === "sharing" && !sharingAvailable) view = "documents";
+    for (const panel of panels) panel.hidden = panel.dataset.view !== view;
+    for (const button of navButtons) {
+      const name = button.dataset.viewButton;
+      button.hidden = (name !== "account" && !signedIn) || (name === "recovery" && !options.httpTransport) || (name === "sharing" && !sharingAvailable);
+      if (name === view) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    attributeEmpty.hidden = attributeRoot.childElementCount > 0;
+  };
+  for (const button of navButtons) button.addEventListener("click", () => showView(button.dataset.viewButton as View));
+  showView("account");
   const confirmDiscard = (): boolean => Boolean(win?.confirm("保存されていない変更があります。破棄しますか？"));
   const createButton = (): HTMLButtonElement | null => workspaceRoot.querySelector<HTMLButtonElement>("[data-create]");
 
@@ -68,8 +104,9 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     onChange: (document: TenoteDocument) => void, tools: WorkspaceEditorTools,
   ): WorkspaceEditor => {
     const editor = mountEditorSessionPrototype(editorRoot, state, onChange, () => {}, {
-      now: options.now, controls: tools.controls, onRecovery: tools.saveabilityChanged,
+      now: options.now, controls: tools.controls, onRecovery: tools.saveabilityChanged, attributeRoot,
     });
+    attributeEmpty.hidden = true;
     const own = editorRoot.querySelector<HTMLButtonElement>("button");
     if (own) own.hidden = true;
     // 開いたらすぐ本文を入力できるよう、フォーカスを本文へ移す。
@@ -94,6 +131,9 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       ...(options.httpTransport ? { onShare: (document: TenoteDocument) => {
         shareView?.destroy();
         shareView = mountShareView(sharingRoot, new HttpSharing(options.httpTransport!), document.id, document.title);
+        sharingAvailable = true;
+        showView("sharing");
+        root.querySelector<HTMLButtonElement>('[data-view-button="sharing"]')?.focus();
       } } : {}),
       mountEditor: mountWorkspaceEditor,
     });
@@ -104,16 +144,16 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       if (workspace === instance && focusNext) createButton()?.focus();
     });
   };
-  const closeWorkspace = (): void => { shareView?.destroy(); shareView = null; recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; };
+  const closeWorkspace = (): void => { shareView?.destroy(); shareView = null; sharingAvailable = false; recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; attributeEmpty.hidden = false; };
   const canSignOut = (): boolean => !workspace || workspace.canClose() ||
     Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？"));
   if (options.httpTransport) {
     mountUsernameAuthPrototype(area, options.httpTransport, {
       canSignOut,
       onAuthenticatedChange(authenticated) {
-        documents.hidden = !authenticated;
-        if (authenticated) openWorkspace(area.contains(dom.activeElement));
-        else closeWorkspace();
+        signedIn = authenticated;
+        if (authenticated) { showView("documents"); openWorkspace(area.contains(dom.activeElement)); }
+        else { closeWorkspace(); showView("account"); }
       },
     });
     return;
@@ -124,20 +164,23 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // 認証先が未設定でも、利用者が初回起動で行き止まりにならないよう端末内保存で開く。
     // IndexedDB はアカウント境界を持たないため、同じブラウザープロファイルを使う人は文書を閲覧できる。
     statusTitle.textContent = "保存方法";
+    root.querySelector<HTMLButtonElement>('[data-view-button="account"]')!.textContent = "保存方法";
     area.textContent = "ログインせず、この端末のブラウザー内に保存して利用しています。ブラウザーデータを消すと文書も失われます。同じブラウザーを使える人は保存した文書を閲覧できます。";
-    documents.hidden = false;
+    signedIn = true;
+    showView("documents");
     openWorkspace(false);
     return;
   }
   try { mountAuthView(area, options.auth ?? createNeonAuthService(authUrl), {
     canSignOut,
     onUserChange(user) {
-      documents.hidden = !user;
+      signedIn = Boolean(user);
       if (user) {
+        showView("documents");
         // ログイン欄で操作してログインした場合は、ログイン欄が隠れる前にフォーカスの移動先を決める。
         openWorkspace(area.contains(dom.activeElement));
-      } else closeWorkspace();
+      } else { closeWorkspace(); showView("account"); }
     },
   }); }
-  catch { area.textContent = "認証サービスの設定が正しくありません。"; }
+  catch { area.textContent = "認証サービスの設定が正しくありません。"; showView("account"); }
 }

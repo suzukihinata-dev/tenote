@@ -81,8 +81,11 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
       deepStrictEqual(legend.filter(entry => `${entry.label}：` === item.label && entry.color === item.color).length, 1, item.label);
     }
     // 表示が証明や心情の診断ではない旨を画面で確認できる。
+    await page.locator('[data-view-button="attributes"]').click();
     await page.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
     await page.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
+    await page.locator('[data-view-button="documents"]').click();
+    await field.focus();
 
     // 3. 途中への挿入、削除、元に戻す・やり直しの後も、本文と各範囲の表示が対応する。
     await field.evaluate(el => el.setSelectionRange(3, 3));
