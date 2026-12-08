@@ -1,5 +1,14 @@
 # 完了済みタスク
 
+- [x] R1-006 文書の保存と復旧の方針を決める @suzukihinata-dev ([#8](https://github.com/suzukihinata-dev/tenote/issues/8))
+  - 初期版は Vercel API 経由で Neon に手動保存し、製品独自の文書数上限は設けず、プロジェクト容量・プラン上限に従う。保存済みデータが保たれない場合に成功扱いせず、最新保存版を維持する。利用者が削除した文書は720時間以内なら復元可能。同一アカウントで端末間同期する。障害時の復旧保証と運営者独自バックアップは設けず、Neon 本番の復元用履歴は6時間、公開文書上のデータバックアップは30日保持と説明する。バックアップ上の個別削除データの消去時期は未確認で、復旧時に削除前データが戻る可能性も明記 ([要件定義書](REQUIREMENTS.md))。
+- [x] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
+  - 保存項目、Vercel API から Neon への送信、所有者別アクセス、HTTPS・CSRF・セッション Cookie・パスワードハッシュ、Neon 公開文書上の保存時暗号化とバックアップ保持、共有リンクの範囲と削除時の限界を要件へ記載。実環境で API と所有者分離を確認し、運営者復旧に関する注意を利用者向け画面に追加 ([PR #80](https://github.com/suzukihinata-dev/tenote/pull/80))。
+- [x] R1-036 Neon の所有者別文書保存と競合制御を実装する @suzukihinata-dev ([#62](https://github.com/suzukihinata-dev/tenote/issues/62))
+  - 本文・入力属性の保存、一覧、取得、削除、720時間以内の復元を認証画面へ接続。Neon ブランチで認証・ブラウザー・所有者分離・競合・共有を統合確認し、2026-12-08 に本番スキーマを適用、本番 API で保存・共有・復元とアカウント削除を確認。詳細は [受け入れ確認](ACCEPTANCE-CHECK.md)。アカウント削除実装は [PR #77](https://github.com/suzukihinata-dev/tenote/pull/77)・[PR #78](https://github.com/suzukihinata-dev/tenote/pull/78)。
+- [x] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
+  - 端末内保存とサーバー保存の違い、送信先、共有の範囲、保存・復旧の限界を説明。本人確認付きアカウント削除を追加し、ブラウザー・Neon ブランチ・本番 API で誤パスワード拒否と関連データ消去を確認。Neon の復元履歴とバックアップ保持、削除後の消去時期の未確認事項を画面に明記 ([PR #78](https://github.com/suzukihinata-dev/tenote/pull/78)、[PR #80](https://github.com/suzukihinata-dev/tenote/pull/80))。
+
 - [x] R1-014 開発・実行環境を準備する @suzukihinata-dev ([#16](https://github.com/suzukihinata-dev/tenote/issues/16))
   - Vite・Node の起動と確認方法を開発ガイドに記載。ビルドと自動テストを実行。実 Neon 認証は未検証。
 - [x] R1-015 文書の新規作成と本文入力を実装する @KMC-Y-Kimura @suzukihinata-dev ([#17](https://github.com/suzukihinata-dev/tenote/issues/17))
