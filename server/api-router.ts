@@ -1,5 +1,6 @@
 import { createCredentialService } from "./auth/credentials.ts";
 import { createPostgresCredentialRepository } from "./auth/neon-credentials.ts";
+import { createPostgresAccountDeletion } from "./auth/neon-account-deletion.ts";
 import { createPostgresSessionRepository } from "./auth/neon-sessions.ts";
 import { createSessionService } from "./auth/sessions.ts";
 import { createPostgresAuthRateLimiter, type TrustedClientIdentity } from "./auth/postgres-rate-limit.ts";
@@ -20,9 +21,10 @@ function rateLimitResponse(request: Request, action: AuthRateLimitAction, limite
 /** 全サーバー部品を同じ認証と保存先に接続する。設定失敗時は初期化を拒否する。 */
 export async function createApiRouter(options: ApiRouterOptions): Promise<(request: Request) => Promise<Response>> {
   const credentials = await createCredentialService(createPostgresCredentialRepository(options.query));
+  const accountDeletion = createPostgresAccountDeletion(options.query);
   const sessions = createSessionService(createPostgresSessionRepository(options.query));
   const rateLimiter = createPostgresAuthRateLimiter(options.query, options.clientIdentity, options.secret);
-  const auth = createAuthHttpHandler({ credentials, sessions, rateLimiter, origin: options.origin, sessionTtlMs: options.sessionTtlMs });
+  const auth = createAuthHttpHandler({ credentials, sessions, rateLimiter, deleteAccount: userId => accountDeletion.delete(userId), origin: options.origin, sessionTtlMs: options.sessionTtlMs });
   const documents = createPostgresDocumentRepository(options.query);
   const recovery = createPostgresRecoveryRepository(options.query);
   const shares = createPostgresShareRepository(options.query);
@@ -30,7 +32,7 @@ export async function createApiRouter(options: ApiRouterOptions): Promise<(reque
   const shareHttp = createShareHttpHandler({ shares, sessions, origin: options.origin });
   return async request => {
     const url = new URL(request.url);
-    if (/^\/api\/auth-(csrf|register|login|session|logout)$/.test(url.pathname)) {
+    if (/^\/api\/auth-(csrf|register|login|session|logout|delete-account)$/.test(url.pathname)) {
       url.pathname = `/auth/${url.pathname.slice("/api/auth-".length)}`;
       return auth(new Request(url, request));
     }

@@ -20,6 +20,13 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
           if (path === "/auth/csrf") return response({ csrfToken: "A".repeat(43) });
           if (path === "/auth/login") { user = JSON.parse(init.body).username; set("fake-user", user); return response({ ok: true }); }
           if (path === "/auth/logout") { set("fake-user", null); return response({ ok: true }); }
+          if (path === "/auth/delete-account") {
+            if (JSON.parse(init.body).password !== "password") return response({}, 401);
+            set("fake-user", null);
+            set("fake-docs", Object.fromEntries(Object.entries(get("fake-docs") ?? {}).filter(([, item]) => item.owner !== user)));
+            set("fake-shares", (get("fake-shares") ?? []).filter(item => item.owner !== user));
+            return response({ ok: true });
+          }
           const shares = get("fake-shares") ?? [];
           if (path === "/api/shared") {
             const found = shares.find(item => item.token === init.headers?.["X-Share-Token"] && !item.revoked);
@@ -73,7 +80,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     };
     const login = async name => {
       await page.locator('input[autocomplete="username"]').fill(name);
-      await page.locator('input[type="password"]').fill("password");
+      await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("password");
       await page.getByRole("button", { name: "ログイン", exact: true }).click();
       await page.getByRole("button", { name: "新しい文書" }).waitFor();
     };
@@ -135,5 +142,19 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
     await mount();
     await page.getByText("共有文書が見つからないか、公開が停止されています。", { exact: true }).waitFor();
+    await page.evaluate(() => history.replaceState(null, "", "/"));
+    await mount();
+    await login("alice");
+    await page.getByRole("button", { name: "アカウント削除へ進む" }).click();
+    await page.getByLabel("本人確認のため現在のパスワードを入力").fill("wrong");
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "アカウントと保存データを削除" }).click();
+    await page.getByText("アカウントを削除できませんでした。入力内容と接続を確認してください。", { exact: true }).waitFor();
+    await page.getByLabel("本人確認のため現在のパスワードを入力").fill("password");
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: "アカウントと保存データを削除" }).click();
+    await page.getByText("アカウントと保存データを削除しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "アカウントを作成する" }).waitFor();
+    strictEqual(await page.getByRole("button", { name: "文章", exact: true }).count(), 0);
   } finally { await close(); }
 });
