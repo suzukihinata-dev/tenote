@@ -124,7 +124,7 @@ try {
   const colorSegments = () => page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
     color: getComputedStyle(item).color, text: item.textContent,
   })));
-  const ranges = () => page.locator("[data-documents] ol > li").evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
+  const ranges = () => page.locator("[data-attributes] ol > li").evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
   const entries = () => page.evaluate(() => JSON.parse(localStorage.getItem("tenote-manual-verification-log") ?? "[]"));
   const countEvents = async (type) => (await entries()).filter(entry => entry.kind === "event" && entry.field === "本文" && entry.type === type).length;
   /**

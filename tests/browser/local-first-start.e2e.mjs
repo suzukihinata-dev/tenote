@@ -6,7 +6,9 @@ test("認証先未設定の起動は端末内モードで文書を作成・再�
   const { page, origin, close } = await openApp(t);
   try {
     await page.goto(origin);
+    await page.locator('[data-view-button="account"]').click();
     await page.getByText(/ログインせず、この端末のブラウザー内に保存して利用しています/).waitFor();
+    await page.locator('[data-view-button="documents"]').click();
     await page.getByRole("button", { name: "新しい文書" }).waitFor();
     strictEqual(await page.locator("[data-documents]").isHidden(), false);
 
