@@ -55,3 +55,13 @@ test("確定間隔を文字キー数で割り、最初・中断・取消・欠�
   tracker.start(6900);
   assert.equal(tracker.commit(7000), "unknown");
 });
+
+test("次の変換を開始したキーを前の確定から移せる", () => {
+  const tracker = createCompositionSpeedTracker();
+  tracker.start(100); tracker.commit(200);
+  tracker.start(300); tracker.record(400); tracker.record(999);
+  tracker.removeLast();
+  assert.equal(tracker.commit(1000), "medium");
+  tracker.start(999); tracker.record(1200);
+  assert.equal(tracker.commit(1400), "medium");
+});

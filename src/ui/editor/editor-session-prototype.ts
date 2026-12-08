@@ -130,6 +130,7 @@ export function mountEditorSessionPrototype(
       if (compositionTimer !== null) {
         clearTimeout(compositionTimer);
         compositionTimer = null;
+        view.prepareNextComposition(compositionCommitTime);
         finishComposition();
       }
       const before = session.snapshot().text;

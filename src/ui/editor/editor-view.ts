@@ -29,6 +29,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   element: HTMLElement;
   update(props: EditorViewProps): void;
   finishCompositionSpeed(time: number, committed: boolean): SpeedBand;
+  prepareNextComposition(time: number): void;
   resetCompositionSpeed(): void;
   destroy(): void;
 } {
@@ -38,6 +39,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   let compositionBase: { document: NonNullable<EditorViewProps["state"]["document"]>; start: number; end: number } | null = null;
   let compositionSpeed: SpeedBand = "unknown";
   let lastPrintableKeyTime: number | null = null;
+  let lastKeyWasPrintable = false;
   const compositionSpeedTracker = createCompositionSpeedTracker();
   const now = options.now ?? (() => performance.now());
   let directKey: string | null = null;
@@ -97,9 +99,10 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const time = now();
     const printableCompositionKey = event.isTrusted && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
       isCompositionCharacterKey(event.key);
+    lastKeyWasPrintable = printableCompositionKey;
     if (printableCompositionKey) {
+      lastPrintableKeyTime = time;
       if (compositionBase) compositionSpeedTracker.record(time);
-      else lastPrintableKeyTime = time;
     }
     if (compositionBase && event.isTrusted && (event.key === "Process" || event.key === "Unidentified") && /^Key[A-Z]$/.test(event.code)) {
       compositionSpeedTracker.unavailable();
@@ -224,6 +227,11 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     finishCompositionSpeed(time, committed): SpeedBand {
       if (!committed) { compositionSpeedTracker.cancel(); return "unknown"; }
       return compositionSpeedTracker.commit(time);
+    },
+    prepareNextComposition(time): void {
+      if (lastKeyWasPrintable && lastPrintableKeyTime !== null && time >= lastPrintableKeyTime && time - lastPrintableKeyTime < 50) {
+        compositionSpeedTracker.removeLast();
+      } else lastPrintableKeyTime = null;
     },
     resetCompositionSpeed(): void { compositionSpeedTracker.reset(); },
     destroy(): void {

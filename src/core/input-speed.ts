@@ -43,6 +43,7 @@ export function createCompositionSpeedTracker(): {
   start(firstTime?: number): void;
   record(time: number): void;
   unavailable(): void;
+  removeLast(): void;
   commit(time: number): SpeedBand;
   cancel(): void;
   reset(): void;
@@ -51,18 +52,25 @@ export function createCompositionSpeedTracker(): {
   let lastActivity: number | null = null;
   let count = 0;
   let interrupted = false;
+  let activityTimes: number[] = [];
   const record = (time: number): void => {
     if (!Number.isFinite(time) || (lastActivity !== null && (time < lastActivity || time - lastActivity >= SPEED_INTERVAL_MS.pause))) interrupted = true;
     lastActivity = time;
+    activityTimes.push(time);
     count++;
   };
   return {
     start(firstTime): void {
-      count = 0; interrupted = false; lastActivity = previousCommit;
-      if (firstTime !== undefined) record(firstTime);
+      count = 0; interrupted = false; lastActivity = previousCommit; activityTimes = [];
+      if (firstTime !== undefined) record(previousCommit !== null && firstTime < previousCommit && previousCommit - firstTime < 50 ? previousCommit : firstTime);
     },
     record,
     unavailable(): void { interrupted = true; },
+    removeLast(): void {
+      if (count === 0) return;
+      activityTimes.pop(); count--;
+      lastActivity = activityTimes.at(-1) ?? previousCommit;
+    },
     commit(time): SpeedBand {
       const elapsed = previousCommit === null ? NaN : time - previousCommit;
       const valid = Number.isFinite(time) && lastActivity !== null && time >= lastActivity && time - lastActivity < SPEED_INTERVAL_MS.pause && !interrupted && count > 0 && elapsed > 0;
