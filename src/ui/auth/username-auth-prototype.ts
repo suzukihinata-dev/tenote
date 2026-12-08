@@ -13,6 +13,9 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   const doc = root.ownerDocument;
   const status = doc.createElement("p");
   status.setAttribute("role", "status");
+  const recoveryNotice = doc.createElement("p");
+  recoveryNotice.setAttribute("role", "note");
+  recoveryNotice.textContent = "ユーザー名またはパスワードを忘れた場合の復旧機能はありません。忘れないように保管してください。";
   const form = doc.createElement("form");
   const usernameLabel = doc.createElement("label");
   usernameLabel.textContent = "ユーザー名";
@@ -34,7 +37,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   logout.type = "button";
   logout.textContent = "ログアウト";
   form.append(usernameLabel, passwordLabel, submit, toggle);
-  root.replaceChildren(status, form, logout);
+  root.replaceChildren(status, recoveryNotice, form, logout);
   let busy = true;
   let creating = false;
   let authenticated = false;
