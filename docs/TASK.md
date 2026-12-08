@@ -37,7 +37,7 @@
 - [ ] R1-011 文書データの保護方針を決める @suzukihinata-dev ([#13](https://github.com/suzukihinata-dev/tenote/issues/13))
   - 完了条件：保存する項目、外部送信の有無、必要なアクセス制御、通信・保存時の保護、利用者への説明を保存方式に応じて定義する。
   - 状況：保存項目、手動保存時の Neon 送信、アカウント別アクセス、HTTPS、パスワードハッシュ、セッション Cookie と画面説明を [要件定義書](REQUIREMENTS.md) に記載。公開環境での確認、プロバイダー側のバックアップ・保存保護条件、アカウント削除と認証情報の回復方針は未確認。
-  - Vercel の全ページ応答に `X-Frame-Options: DENY` を追加し、アプリと共有文書の iframe 表示を禁止。既存の no-referrer と nosniff 設定も含む構成試験を追加。Vercel 配置後の実ヘッダーは未確認。
+  - Vercel の全ページ応答に `X-Frame-Options: DENY` を追加し、アプリと共有文書の iframe 表示を禁止。既存の no-referrer と nosniff 設定も含む構成試験を追加。Vercel 配置後の実ヘッダーは未確認（[PR #68](https://github.com/suzukihinata-dev/tenote/pull/68)）。
 
 ### 初期版の実装候補
 
