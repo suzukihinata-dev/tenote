@@ -9,7 +9,9 @@ import { chromium } from "playwright-core";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
-const labels = ["直接入力・速度：速い", "直接入力・速度：普通", "直接入力・速度：遅い", "直接入力・速度：不明", "貼り付け・速度：不明", "入力元不明・速度：不明"];
+const labels = ["直接入力・速度：速い", "直接入力・速度：普通", "直接入力・速度：遅い", "直接入力・速度：不明",
+  "日本語変換・速度：速い", "日本語変換・速度：普通", "日本語変換・速度：遅い", "日本語変換・速度：不明",
+  "貼り付け・速度：不明", "入力元不明・速度：不明"];
 
 test("色に頼らずに凡例と文字で区分を確認でき、表示の限界を読める", { timeout: 30000 }, async (t) => {
   if (!executablePath) throw new Error("Chrome または Chromium が見つかりません。TENOTE_CHROME_PATH に実行ファイルを指定してください。");
@@ -61,21 +63,25 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
       strictEqual(descriptions.includes(expected), true, expected);
     }
 
-    // 六つの区分すべてを含む文書で、凡例と範囲の表示が対応する。
-    await mount("あいうえおか", [
+    // 十の区分すべてを含む文書で、凡例と範囲の表示が対応する。
+    await mount("あいうえおかきくけこ", [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
       { start: 1, end: 2, kind: "typed", speed: "medium" },
       { start: 2, end: 3, kind: "typed", speed: "slow" },
       { start: 3, end: 4, kind: "typed", speed: "unknown" },
-      { start: 4, end: 5, kind: "pasted", speed: "unknown" },
+      { start: 4, end: 5, kind: "ime", speed: "fast" },
+      { start: 5, end: 6, kind: "ime", speed: "medium" },
+      { start: 6, end: 7, kind: "ime", speed: "slow" },
+      { start: 7, end: 8, kind: "ime", speed: "unknown" },
+      { start: 8, end: 9, kind: "pasted", speed: "unknown" },
     ]);
     const normal = await ranges();
     deepStrictEqual(normal.map((item) => item.label.slice(0, -1)), labels);
     const legendColors = new Map((await entries()).map((entry) => [entry.label, entry.color]));
     for (const item of normal) strictEqual(legendColors.get(item.label.slice(0, -1)), item.color);
     // 速度ごとに異なる色になり、不明を示す三区分は同じ色で文字だけで区別する。
-    strictEqual(new Set(normal.slice(0, 3).map((item) => item.color)).size, 3);
-    strictEqual(new Set(normal.slice(3).map((item) => item.color)).size, 1);
+    strictEqual(new Set([...normal.slice(0, 3), ...normal.slice(4, 7)].map((item) => item.color)).size, 3);
+    strictEqual(new Set([normal[3], normal[7], normal[8], normal[9]].map((item) => item.color)).size, 1);
 
     // 色を識別できない環境（強制された配色）ではすべての文字が同じ色になっても、前の文字で区分を確認できる。
     await page.emulateMedia({ forcedColors: "active" });

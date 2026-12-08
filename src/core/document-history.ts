@@ -1,7 +1,7 @@
 import type { InputKind, SpeedBand, TenoteDocument, TextSpan } from "../contracts/document.ts";
 import { cloneDocument } from "./clone-document.ts";
 
-const kinds: InputKind[] = ["typed", "pasted", "unknown"];
+const kinds: InputKind[] = ["typed", "ime", "pasted", "unknown"];
 const speeds: SpeedBand[] = ["slow", "medium", "fast", "unknown"];
 
 interface HistorySnapshot {
@@ -17,7 +17,7 @@ interface HistorySnapshot {
 function validateSpan(span: TextSpan, textLength: number): void {
   if (!kinds.includes(span.kind) || !speeds.includes(span.speed) || !Number.isInteger(span.start) ||
       !Number.isInteger(span.end) || span.start < 0 || span.start >= span.end || span.end > textLength ||
-      (span.kind !== "typed" && span.speed !== "unknown")) {
+      (span.kind !== "typed" && span.kind !== "ime" && span.speed !== "unknown")) {
     throw new Error("履歴に保存する入力属性が不正です");
   }
 }
