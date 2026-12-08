@@ -25,6 +25,7 @@ const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Ch
 const outIndex = process.argv.indexOf("--out");
 const outFile = outIndex > 0 ? process.argv[outIndex + 1] : null;
 const sample = "一行目\n二行目";
+const colorOnly = process.argv.includes("--color-only");
 // System Events のキーコード。
 const keyCodes = { return: 36, escape: 53, space: 49, backspace: 51, down: 125 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -96,20 +97,22 @@ try {
    * URL 欄で Esc を押すとページへフォーカスが戻る。戻ったことは、フォーカスのある部品の種類で確かめる。
    */
   const focusField = async () => {
-    const focusedRole = () => osascript(`tell application "System Events" to tell (first process whose unix id is ${pid}) to get role of (value of attribute "AXFocusedUIElement" of it)`);
     for (let attempt = 0; attempt < 3; attempt++) {
       await ensureFront();
       await press(keyCodes.escape);
       await field.focus();
       await caretToEnd();
       await sleep(400);
-      if (focusedRole() === "AXTextArea") return;
+      if (await field.evaluate(element => document.activeElement === element)) return;
     }
     throw new Error("本文欄へキーボードフォーカスを移せなかったため、キー入力を中止しました。");
   };
   const caretToEnd = () => field.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
   const field = page.getByLabel("本文");
   const value = () => field.inputValue();
+  const colorSegments = () => page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
+    color: getComputedStyle(item).color, text: item.textContent,
+  })));
   const ranges = () => page.locator("[data-documents] ol > li").evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
   const entries = () => page.evaluate(() => JSON.parse(localStorage.getItem("tenote-manual-verification-log") ?? "[]"));
   const countEvents = async (type) => (await entries()).filter(entry => entry.kind === "event" && entry.field === "本文" && entry.type === type).length;
@@ -166,6 +169,14 @@ try {
     // 入力エンジンが切り替わったことを、取り消すだけの入力で確かめる。
     await compose("a");
     await cancel("");
+    // 一部の IME は単一文字の変換候補を Esc で閉じると本文へ確定する。
+    // 実機確認用の空文書を保つため、確定していた場合はアプリの元に戻す操作で除去する。
+    if (await value() !== "") {
+      await page.keyboard.press("Meta+z");
+      await sleep(300);
+      assert((await value()) === "", "IME の確認用文字を元に戻せませんでした");
+      result.warmUpCommittedThenUndone = true;
+    }
     result.warmUpCompositions = await countEvents("compositionstart");
 
     // 英数字は ABC に切り替えて、日本語は OS の入力エンジンで入力する。どちらも実際のキー入力にする。
@@ -174,6 +185,10 @@ try {
     await selectInput(ime.id);
     await compose("kyou");
     result.composing = (await value()).slice(base.length);
+    result.colorsDuringComposition = await colorSegments();
+    if (process.env.TENOTE_IME_COLOR_SCREENSHOT) {
+      await page.screenshot({ path: process.env.TENOTE_IME_COLOR_SCREENSHOT, fullPage: true });
+    }
     await press(keyCodes.space);
     await sleep(900);
     await press(keyCodes.down);
@@ -182,7 +197,13 @@ try {
     await press(keyCodes.return);
     await sleep(1000);
     result.committed = (await value()).slice(base.length);
+    result.colorsAfterCommit = await colorSegments();
     assert(result.committed !== "" && !/[\n a-z]/.test(result.committed), `変換して確定した文字が入りませんでした: ${JSON.stringify(result.committed)}`);
+    assert(result.colorsDuringComposition.some(segment => segment.text === result.composing && segment.color === "rgb(75, 85, 99)"),
+      "変換中の文字が不明色で表示されませんでした");
+    assert(result.colorsAfterCommit.some(segment => segment.text === result.committed && segment.color === "rgb(75, 85, 99)"),
+      "確定した日本語が不明色で表示されませんでした");
+    if (colorOnly) break;
     await typeAscii("bb");
     const afterCommit = await value();
     assert(afterCommit === `${base}${result.committed}bb`, `確定の前後の本文が想定と違います: ${JSON.stringify(afterCommit)}`);

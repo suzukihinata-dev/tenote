@@ -44,6 +44,13 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
       }
     });
     strictEqual(await page.evaluate(() => window.changes), 0);
+    deepStrictEqual(await page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
+      color: getComputedStyle(item).color, text: item.textContent,
+    }))), [
+      { color: "rgb(29, 78, 216)", text: "前" },
+      { color: "rgb(75, 85, 99)", text: "今日" },
+      { color: "rgb(75, 85, 99)", text: "後" },
+    ]);
     await field.evaluate(el => {
       el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
       el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: false }));
