@@ -20,6 +20,9 @@
 
 ## タスク
 
+- [ ] R1-045 main マージ後の手動本番反映手順を記録する @suzukihinata-dev ([#110](https://github.com/suzukihinata-dev/tenote/issues/110))
+  - 指示ファイルを更新し、現在の main を Vercel へ反映して確認する。
+
 - [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
   - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
 
