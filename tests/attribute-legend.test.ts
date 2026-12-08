@@ -24,16 +24,18 @@ const texts = (root: HTMLElement, selector: string): string[] =>
 
 test("区分ごとに一意な文字と色が定義されている", () => {
   assert.deepEqual(attributeCategories.map((item) => item.category), [
-    "typed-fast", "typed-medium", "typed-slow", "typed-unknown", "pasted", "source-unknown",
+    "typed-fast", "typed-medium", "typed-slow", "typed-unknown",
+    "ime-fast", "ime-medium", "ime-slow", "ime-unknown", "pasted", "source-unknown",
   ]);
   assert.equal(new Set(attributeCategories.map((item) => item.label)).size, attributeCategories.length);
-  for (const item of attributeCategories) assert.match(item.label, /^(直接入力|貼り付け|入力元不明)・速度：(速い|普通|遅い|不明)$/);
-  // 不明を示す3区分は同じ色で、文字で区別する。それ以外は速度ごとに異なる色にする。
+  for (const item of attributeCategories) assert.match(item.label, /^(直接入力|日本語変換|貼り付け|入力元不明)・速度：(速い|普通|遅い|不明)$/);
+  // 速度を測れない4区分は同じ色で、文字で区別する。
   assert.deepEqual(
     attributeCategories.filter((item) => item.label.endsWith("不明")).map((item) => item.color),
-    ["#4b5563", "#4b5563", "#4b5563"],
+    ["#4b5563", "#4b5563", "#4b5563", "#4b5563"],
   );
   assert.equal(new Set(attributeCategories.slice(0, 3).map((item) => item.color)).size, 3);
+  assert.deepEqual(attributeCategories.slice(0, 3).map(item => item.color), attributeCategories.slice(4, 7).map(item => item.color));
   assert.ok(attributeLimits.every((sentence) => /。$/.test(sentence) && !/\s{2,}/.test(sentence)));
 });
 
@@ -59,25 +61,33 @@ test("区分の色は画面の白地に対して十分なコントラストを�
 test("定義にない属性の組合せは、速度を測れていないとして扱う", () => {
   assert.deepEqual(findAttributeCategory("typed", "fast"), attributeCategories[0]);
   assert.deepEqual(findAttributeCategory("typed", "unknown"), attributeCategories[3]);
-  assert.deepEqual(findAttributeCategory("pasted", "unknown"), attributeCategories[4]);
-  assert.deepEqual(findAttributeCategory("unknown", "unknown"), attributeCategories[5]);
-  // 契約では直接入力以外の速度は不明。速度が付いていても表示では速度を示さない。
-  assert.deepEqual(findAttributeCategory("pasted", "fast"), attributeCategories[4]);
-  assert.deepEqual(findAttributeCategory("unknown", "slow"), attributeCategories[5]);
+  assert.deepEqual(findAttributeCategory("ime", "fast"), attributeCategories[4]);
+  assert.deepEqual(findAttributeCategory("ime", "unknown"), attributeCategories[7]);
+  assert.deepEqual(findAttributeCategory("pasted", "unknown"), attributeCategories[8]);
+  assert.deepEqual(findAttributeCategory("unknown", "unknown"), attributeCategories[9]);
+  // 貼り付け・入力元不明に速度が付いても速度を示さない。
+  assert.deepEqual(findAttributeCategory("pasted", "fast"), attributeCategories[8]);
+  assert.deepEqual(findAttributeCategory("unknown", "slow"), attributeCategories[9]);
 });
 
 test("凡例と範囲の表示が同じ文字と色を使い、限界の説明を常に示す", async () => {
   await withDocument(() => {
-    const view = createAttributeView({ ...base, text: "あいうえおか", spans: [
+    const view = createAttributeView({ ...base, text: "あいうえおかきくけこ", spans: [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
       { start: 1, end: 2, kind: "typed", speed: "medium" },
       { start: 2, end: 3, kind: "typed", speed: "slow" },
       { start: 3, end: 4, kind: "typed", speed: "unknown" },
-      { start: 4, end: 5, kind: "pasted", speed: "unknown" },
+      { start: 4, end: 5, kind: "ime", speed: "fast" },
+      { start: 5, end: 6, kind: "ime", speed: "medium" },
+      { start: 6, end: 7, kind: "ime", speed: "slow" },
+      { start: 7, end: 8, kind: "ime", speed: "unknown" },
+      { start: 8, end: 9, kind: "pasted", speed: "unknown" },
     ] });
     const ranges = Array.from(view.querySelectorAll("ol > li"));
     assert.deepEqual(ranges.map((item) => item.firstElementChild?.textContent), [
-      "直接入力・速度：速い：", "直接入力・速度：普通：", "直接入力・速度：遅い：", "直接入力・速度：不明：", "貼り付け・速度：不明：", "入力元不明・速度：不明：",
+      "直接入力・速度：速い：", "直接入力・速度：普通：", "直接入力・速度：遅い：", "直接入力・速度：不明：",
+      "日本語変換・速度：速い：", "日本語変換・速度：普通：", "日本語変換・速度：遅い：", "日本語変換・速度：不明：",
+      "貼り付け・速度：不明：", "入力元不明・速度：不明：",
     ]);
     const entries = Array.from(view.querySelectorAll("[data-attribute-legend] li"));
     assert.deepEqual(entries.map((item) => item.firstElementChild?.textContent), attributeCategories.map((item) => item.label));

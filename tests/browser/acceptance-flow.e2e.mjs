@@ -62,10 +62,10 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
     const mixedText = "今日は10時ですABCD貼付\n二行";
     strictEqual(await field.inputValue(), mixedText);
     const mixed = [
-      { label: "入力元不明・速度：不明：", color: gray, text: "今日は" },
+      { label: "日本語変換・速度：不明：", color: gray, text: "今日は" },
       typedUnknown("1"),
       { label: "直接入力・速度：普通：", color: green, text: "0" },
-      { label: "入力元不明・速度：不明：", color: gray, text: "時です" },
+      { label: "日本語変換・速度：不明：", color: gray, text: "時です" },
       typedUnknown("A"),
       { label: "直接入力・速度：遅い：", color: brown, text: "B" },
       { label: "直接入力・速度：普通：", color: green, text: "C" },

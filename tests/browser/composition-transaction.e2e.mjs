@@ -58,7 +58,7 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
     await page.waitForFunction(() => window.changes === 1);
     deepStrictEqual(await page.evaluate(() => window.current.spans), [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
-      { start: 1, end: 3, kind: "unknown", speed: "unknown" },
+      { start: 1, end: 3, kind: "ime", speed: "unknown" },
       { start: 3, end: 4, kind: "pasted", speed: "unknown" },
     ]);
     await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
@@ -74,6 +74,52 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
     });
     await page.waitForTimeout(25);
     deepStrictEqual(await page.evaluate(() => window.current), await page.evaluate(() => window.original));
+  } finally {
+    if (browser) await browser.close();
+    await server.close();
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test("変換中の文字キー間隔を、確定した日本語の速度色へ反映する", { timeout: 30000 }, async (t) => {
+  if (!executablePath) throw new Error("Chrome が見つかりません");
+  const cacheDir = await mkdtemp(join(tmpdir(), "tenote-ime-speed-"));
+  const server = await createServer({ configFile: false, cacheDir, server: { host: "127.0.0.1", port: 0 } });
+  let browser;
+  try {
+    await server.listen();
+    browser = await chromium.launch({ executablePath, headless: true });
+    t.diagnostic("trusted keydown の間隔を固定し、日本語の変換イベントは模擬");
+    const page = await browser.newPage();
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await page.evaluate(async () => {
+      const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
+      document.body.replaceChildren(document.createElement("main"));
+      window.time = 1000;
+      window.collectImeKeys = false;
+      document.addEventListener("keydown", event => {
+        if (!window.collectImeKeys || !/^[a-z]$/.test(event.key)) return;
+        window.time += 100;
+        event.preventDefault();
+      }, true);
+      window.current = { id: "ime-speed", title: "", text: "", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
+      mountEditorSessionPrototype(document.querySelector("main"), { document: window.current, isDirty: false, saveStatus: "idle" }, next => { window.current = next; }, () => {}, { now: () => window.time });
+    });
+    const field = page.getByLabel("本文");
+    await field.focus();
+    await field.evaluate(element => element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+    await page.evaluate(() => { window.collectImeKeys = true; });
+    await page.keyboard.type("kyou");
+    await field.evaluate(element => {
+      element.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+      element.value = "きょう";
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+    });
+    strictEqual(await page.evaluate(() => window.current.text), "");
+    strictEqual(await page.locator("[data-attribute-color-layer] > span").first().evaluate(element => getComputedStyle(element).color), "rgb(29, 78, 216)");
+    await field.evaluate(element => element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "きょう" })));
+    await page.waitForFunction(() => window.current.text === "きょう");
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "fast" }]);
   } finally {
     if (browser) await browser.close();
     await server.close();

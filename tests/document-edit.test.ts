@@ -77,7 +77,7 @@ test("同じ属性が隣接する連続入力では範囲をまとめる", () =>
 
 test("様々な位置への連続編集でも各文字の属性が維持される", () => {
   type Unit = { char: string; attribute: string | null };
-  const choices = [typed, pasted, { kind: "unknown" as const, speed: "unknown" as const }];
+  const choices = [typed, { kind: "ime" as const, speed: "medium" as const }, pasted, { kind: "unknown" as const, speed: "unknown" as const }];
   const inserts = ["", "a", "日", "😀", "\nX", "日本語"];
   let seed = 42;
   const random = (limit: number) => {

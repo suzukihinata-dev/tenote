@@ -32,3 +32,43 @@ export function createInputSpeedTracker(): {
     reset(): void { previous = null; },
   };
 }
+
+/** 日本語変換の一まとまりを、変換中に観測した文字キー間隔の中央値で分類する。 */
+export function classifyCompositionKeyIntervals(times: readonly number[]): SpeedBand {
+  if (times.length < 2 || times.some(time => !Number.isFinite(time))) return "unknown";
+  const intervals: number[] = [];
+  for (let index = 1; index < times.length; index++) {
+    const elapsed = times[index] - times[index - 1];
+    if (elapsed <= 0 || elapsed >= SPEED_INTERVAL_MS.pause) return "unknown";
+    intervals.push(elapsed);
+  }
+  intervals.sort((a, b) => a - b);
+  const middle = Math.floor(intervals.length / 2);
+  const median = intervals.length % 2 ? intervals[middle] : (intervals[middle - 1] + intervals[middle]) / 2;
+  return classifyInputInterval(0, median);
+}
+
+/** 変換中に届く文字キーの時刻を保持し、長い休止を越えて以前の速度を使わない。 */
+export function createCompositionSpeedTracker(): {
+  start(firstTime?: number): void;
+  record(time: number): SpeedBand;
+  current(): SpeedBand;
+  reset(): void;
+} {
+  let times: number[] = [];
+  return {
+    start(firstTime): void { times = firstTime !== undefined && Number.isFinite(firstTime) ? [firstTime] : []; },
+    record(time): SpeedBand {
+      const previous = times.at(-1);
+      if (!Number.isFinite(time)) { times = []; return "unknown"; }
+      if (previous !== undefined) {
+        const elapsed = time - previous;
+        if (elapsed <= 0 || elapsed >= SPEED_INTERVAL_MS.pause) times = [];
+      }
+      times.push(time);
+      return classifyCompositionKeyIntervals(times);
+    },
+    current(): SpeedBand { return classifyCompositionKeyIntervals(times); },
+    reset(): void { times = []; },
+  };
+}
