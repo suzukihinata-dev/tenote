@@ -179,10 +179,11 @@ try {
     }
     result.warmUpCompositions = await countEvents("compositionstart");
 
-    // 英数字は ABC に切り替えて、日本語は OS の入力エンジンで入力する。どちらも実際のキー入力にする。
-    await typeAscii("aa");
-    const base = "aa";
-    await selectInput(ime.id);
+    // 色だけの確認では、入力エンジンを切り替えず実際の日本語入力を続ける。
+    // 全工程の確認では、前後の直接入力との区別も調べる。
+    if (!colorOnly) await typeAscii("aa");
+    const base = colorOnly ? "" : "aa";
+    if (!colorOnly) await selectInput(ime.id);
     await compose("kyou");
     result.composing = (await value()).slice(base.length);
     result.colorsDuringComposition = await colorSegments();
@@ -199,10 +200,13 @@ try {
     result.committed = (await value()).slice(base.length);
     result.colorsAfterCommit = await colorSegments();
     assert(result.committed !== "" && !/[\n a-z]/.test(result.committed), `変換して確定した文字が入りませんでした: ${JSON.stringify(result.committed)}`);
-    assert(result.colorsDuringComposition.some(segment => segment.text === result.composing && segment.color === "rgb(75, 85, 99)"),
-      "変換中の文字が不明色で表示されませんでした");
-    assert(result.colorsAfterCommit.some(segment => segment.text === result.committed && segment.color === "rgb(75, 85, 99)"),
-      "確定した日本語が不明色で表示されませんでした");
+    const imeColors = new Set(["rgb(29, 78, 216)", "rgb(22, 101, 52)", "rgb(146, 64, 14)"]);
+    const preview = result.colorsDuringComposition.find(segment => segment.text === result.composing);
+    const committed = result.colorsAfterCommit.find(segment => segment.text === result.committed);
+    assert(preview && imeColors.has(preview.color),
+      `変換中の文字に速度色が付きませんでした: ${JSON.stringify(preview)}`);
+    assert(committed && committed.color === preview.color,
+      `確定した日本語に変換中と同じ速度色が付きませんでした: ${JSON.stringify(committed)}`);
     if (colorOnly) break;
     await typeAscii("bb");
     const afterCommit = await value();

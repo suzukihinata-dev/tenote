@@ -1,3 +1,4 @@
+import type { SpeedBand } from "../contracts/document.ts";
 import type { ConfirmedEdit } from "./edit-operation-session.ts";
 
 /** 変換開始時の選択範囲を固定し、確定時にその範囲だけを置換する。 */
@@ -15,7 +16,7 @@ export class CompositionTransaction {
     this.end = end;
   }
 
-  finish(after: string, committedText = ""): ConfirmedEdit | null {
+  finish(after: string, committedText = "", speed: SpeedBand = "unknown"): ConfirmedEdit | null {
     // 同じ文字列の再確定は、確定文字が明示された場合に限り入力元を更新する。
     if (after === this.before && !(this.end > this.start && committedText !== "" &&
         committedText === this.before.slice(this.start, this.end))) return null;
@@ -25,6 +26,6 @@ export class CompositionTransaction {
       throw new Error("変換範囲を確定できません");
     }
     return { start: this.start, end: this.end, text: after.slice(prefix.length, after.length - suffix.length),
-      kind: "unknown", speed: "unknown" };
+      kind: "ime", speed };
   }
 }

@@ -44,10 +44,10 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     await settled(`entry.value === "aa今日bb" && entry.ranges.length === 5`);
     // このページには記録の一覧もあるため、アプリ本体の範囲の表示だけを読む。
     const shown = await page.locator("[data-documents] ol > li").allTextContents();
-    // 確定した文字は入力元不明、その前後に直接入力した文字は直接入力として、区別して表示される。
+    // 確定した文字は日本語変換、その前後に直接入力した文字は直接入力として、区別して表示される。
     deepStrictEqual(shown.map(text => text.slice(text.lastIndexOf("：") + 1)), ["a", "a", "今日", "b", "b"]);
     const labels = shown.map(text => text.slice(0, text.lastIndexOf("：") + 1));
-    strictEqual(labels[2], "入力元不明・速度：不明：");
+    strictEqual(labels[2], "日本語変換・速度：不明：");
     for (const index of [0, 1, 3, 4]) strictEqual(/^直接入力・速度：(速い|普通|遅い|不明)：$/.test(labels[index]), true, labels[index]);
     // 確定や最初の入力の直後は前の入力がないため速度不明になる。
     strictEqual(labels[0], "直接入力・速度：不明：");

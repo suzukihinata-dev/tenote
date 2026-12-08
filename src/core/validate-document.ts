@@ -1,6 +1,6 @@
 import type { TenoteDocument } from "../contracts/document.ts";
 
-const kinds = new Set(["typed", "pasted", "unknown"]);
+const kinds = new Set(["typed", "ime", "pasted", "unknown"]);
 const speeds = new Set(["slow", "medium", "fast", "unknown"]);
 
 /** UTC の日付時刻として解釈でき、存在しない日付を正規化していないことを確認する。 */
@@ -25,7 +25,7 @@ export function isDocument(value: unknown): value is TenoteDocument {
     if (typeof part.start !== "number" || typeof part.end !== "number" || !Number.isInteger(part.start) ||
         !Number.isInteger(part.end) || part.start < 0 || part.start >= part.end || part.end > text.length ||
         typeof part.kind !== "string" || !kinds.has(part.kind) || typeof part.speed !== "string" || !speeds.has(part.speed) ||
-        (part.kind !== "typed" && part.speed !== "unknown")) return false;
+        (part.kind !== "typed" && part.kind !== "ime" && part.speed !== "unknown")) return false;
     ranges.push({ start: part.start, end: part.end });
     return true;
   });

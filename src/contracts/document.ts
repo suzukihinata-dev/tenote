@@ -1,5 +1,5 @@
 /** 位置は JavaScript の文字列と同じ UTF-16 コード単位、開始を含み終了を含まない。 */
-export type InputKind = "typed" | "pasted" | "unknown";
+export type InputKind = "typed" | "ime" | "pasted" | "unknown";
 export type SpeedBand = "slow" | "medium" | "fast" | "unknown";
 
 export interface TextSpan {

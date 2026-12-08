@@ -1,8 +1,10 @@
+import type { SpeedBand } from "../../contracts/document.ts";
 import type { EditorViewProps } from "../../contracts/editor.ts";
 import { getConfirmedReplacement, type ConfirmedReplacement } from "./observed-edit.ts";
 import { getAttributeSegments } from "./attribute-view.ts";
 import { findAttributeCategory } from "./attribute-style.ts";
 import { createTextExportButton } from "./text-export.ts";
+import { createCompositionSpeedTracker } from "../../core/input-speed.ts";
 
 export interface EditorObservation {
   before: string;
@@ -11,12 +13,14 @@ export interface EditorObservation {
   inputType: string;
   isComposing: boolean;
   isTrusted: boolean;
+  compositionSpeed?: SpeedBand;
   /** 直前の信頼済みキー操作と確定入力が一致した場合のみ設定する。 */
   directKey?: string;
 }
 
 /** 操作を観測する場合、onTextChange は二重適用を避けるため通知用途にとどめる。 */
 export interface EditorViewOptions {
+  now?: () => number;
   onObservedEdit?(observation: EditorObservation): void;
 }
 
@@ -30,6 +34,10 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   let reflectedText = initialProps.state.document?.text ?? "";
   let pending: { before: string; start: number; end: number; inputType: string; isComposing: boolean; isTrusted: boolean } | null = null;
   let compositionBase: { document: NonNullable<EditorViewProps["state"]["document"]>; start: number; end: number } | null = null;
+  let compositionSpeed: SpeedBand = "unknown";
+  let lastPrintableKeyTime: number | null = null;
+  const compositionSpeedTracker = createCompositionSpeedTracker();
+  const now = options.now ?? (() => performance.now());
   let directKey: string | null = null;
   const element = document.createElement("section");
   const label = document.createElement("label");
@@ -84,6 +92,12 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     } : null;
   };
   const onKeyDown = (event: KeyboardEvent): void => {
+    const time = now();
+    const printableRomanKey = event.isTrusted && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && /^[a-z]$/i.test(event.key);
+    if (printableRomanKey) {
+      if (compositionBase) compositionSpeed = compositionSpeedTracker.record(time);
+      else lastPrintableKeyTime = time;
+    }
     directKey = event.isTrusted && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       /^[\x20-\x7e]$/.test(event.key) ? event.key : null;
   };
@@ -118,7 +132,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
           const rightStart = Math.max(span.start, end);
           if (span.end > rightStart) spans.push({ ...span, start: rightStart + delta, end: span.end + delta });
         }
-        if (insertedEnd > start) spans.push({ start, end: insertedEnd, kind: "unknown", speed: "unknown" });
+        if (insertedEnd > start) spans.push({ start, end: insertedEnd, kind: "ime", speed: compositionSpeed });
         renderColorLayer({ ...base, text: after, spans });
       } else {
         // 変換範囲を確定できない場合は、本文を推測せず全体を不明色で見せる。
@@ -127,6 +141,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     }
     if (props.state.document) exportButton.update({ ...props.state.document, text: after });
     options.onObservedEdit?.({ before, after, edit, inputType, isComposing: composing, isTrusted: trusted,
+      ...(compositionBase ? { compositionSpeed } : {}),
       ...(key ? { directKey: key } : {}) });
     props.onTextChange(after);
   };
@@ -135,6 +150,12 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const current = props.state.document;
     if (!current || textarea.value !== current.text) return;
     compositionBase = { document: current, start: textarea.selectionStart, end: textarea.selectionEnd };
+    const time = now();
+    const firstKeyTime = lastPrintableKeyTime !== null && time >= lastPrintableKeyTime && time - lastPrintableKeyTime < 500
+      ? lastPrintableKeyTime : undefined;
+    compositionSpeedTracker.start(firstKeyTime);
+    compositionSpeed = compositionSpeedTracker.current();
+    lastPrintableKeyTime = null;
   };
   const syncColorLayerScroll = (): void => {
     colorLayer.scrollTop = textarea.scrollTop;
@@ -177,6 +198,8 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     props = nextProps;
     const currentDocument = props.state.document;
     compositionBase = null;
+    compositionSpeedTracker.reset();
+    compositionSpeed = "unknown";
     exportButton.update(currentDocument);
     renderColorLayer(currentDocument);
     textarea.disabled = currentDocument === null;

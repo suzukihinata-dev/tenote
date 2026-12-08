@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyInputInterval, createInputSpeedTracker } from "../src/core/input-speed.ts";
+import { classifyCompositionKeyIntervals, classifyInputInterval, createCompositionSpeedTracker, createInputSpeedTracker } from "../src/core/input-speed.ts";
 
 test("速度の区分は境界とその前後を定義どおりに扱う", () => {
   for (const [elapsed, expected] of [[1, "fast"], [199, "fast"], [200, "medium"], [499, "medium"], [500, "slow"], [4999, "slow"], [5000, "unknown"], [5001, "unknown"]] as const) {
@@ -26,4 +26,21 @@ test("中断、非対象操作と不正時刻の後は再測定する", () => {
   assert.equal(tracker.recordDirectInput(5700), "unknown");
   assert.equal(tracker.recordDirectInput(NaN), "unknown");
   assert.equal(tracker.recordDirectInput(6000), "unknown");
+});
+
+test("日本語変換のキー間隔中央値を速度区分にする", () => {
+  assert.equal(classifyCompositionKeyIntervals([100, 250]), "fast");
+  assert.equal(classifyCompositionKeyIntervals([100, 300, 800]), "medium");
+  assert.equal(classifyCompositionKeyIntervals([100, 700, 1500]), "slow");
+  assert.equal(classifyCompositionKeyIntervals([100]), "unknown");
+  assert.equal(classifyCompositionKeyIntervals([100, 5100]), "unknown");
+  assert.equal(classifyCompositionKeyIntervals([100, 100]), "unknown");
+});
+
+test("変換中に5秒以上あけば、それ以前のキー間隔を使わない", () => {
+  const tracker = createCompositionSpeedTracker();
+  tracker.start(100);
+  assert.equal(tracker.record(250), "fast");
+  assert.equal(tracker.record(5250), "unknown");
+  assert.equal(tracker.record(5400), "fast");
 });

@@ -1,5 +1,5 @@
 import type { EditorState, EditorViewProps } from "../../contracts/editor.ts";
-import type { TenoteDocument } from "../../contracts/document.ts";
+import type { SpeedBand, TenoteDocument } from "../../contracts/document.ts";
 import { EditOperationSession } from "../../core/edit-operation-session.ts";
 import { CompositionTransaction } from "../../core/composition-transaction.ts";
 import { createInputSpeedTracker } from "../../core/input-speed.ts";
@@ -30,6 +30,7 @@ export function mountEditorSessionPrototype(
   let composition: CompositionTransaction | null = null;
   let compositionTimer: ReturnType<typeof setTimeout> | null = null;
   let compositionCommittedText = "";
+  let compositionSpeed: SpeedBand = "unknown";
   const speed = createInputSpeedTracker();
   const now = options.now ?? (() => performance.now());
   const dom = root.ownerDocument;
@@ -48,10 +49,13 @@ export function mountEditorSessionPrototype(
   error.setAttribute("role", "status");
   const display = dom.createElement("div");
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
-  const view = createEditorView(props(), { onObservedEdit(observation) {
+  const view = createEditorView(props(), { now, onObservedEdit(observation) {
     if (!alive || !session) return;
     if (recovery) return;
-    if (composition) return;
+    if (composition) {
+      if (observation.compositionSpeed) compositionSpeed = observation.compositionSpeed;
+      return;
+    }
     if (!observation.edit && observation.before === observation.after) return;
     try {
       const direct = Boolean(observation.directKey && observation.edit);
@@ -131,15 +135,18 @@ export function mountEditorSessionPrototype(
       if (input.value !== before) throw new Error("入力欄と編集中の文書が一致しません");
       composition = new CompositionTransaction(before, input.selectionStart, input.selectionEnd);
       compositionCommittedText = "";
+      compositionSpeed = "unknown";
     } catch { enterRecovery(); }
   };
   function finishComposition(): void {
     const pending = composition;
+    const speedBand = compositionSpeed;
     composition = null;
     compositionTimer = null;
+    compositionSpeed = "unknown";
     if (!alive || recovery || !session || !pending) return;
     try {
-      const edit = pending.finish(input.value, compositionCommittedText);
+      const edit = pending.finish(input.value, compositionCommittedText, speedBand);
       if (!edit) { render(); return; }
       const next = session.apply(pending.before, input.value, edit);
       state = { ...state, document: next, isDirty: true };
