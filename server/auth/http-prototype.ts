@@ -11,9 +11,10 @@ interface SessionService {
   authenticate(token: unknown): Promise<SessionUser | null>;
   revoke(token: unknown): Promise<void>;
 }
+export type AuthRateLimitAction = "csrf" | "register" | "login" | "session" | "logout" | "share";
 /** 運用時は信頼できる送信元と入力に基づき、複数インスタンスをまたいで制限すること。 */
 export interface AuthRateLimiter {
-  allow(request: Request, action: "csrf" | "register" | "login" | "session" | "logout"): Promise<boolean>;
+  allow(request: Request, action: AuthRateLimitAction): Promise<boolean>;
   allowCredentials(request: Request, action: "register" | "login", username: string): Promise<boolean>;
 }
 export interface AuthHttpDependencies {

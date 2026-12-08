@@ -10,3 +10,4 @@ CREATE TABLE tenote_documents (
   version bigint NOT NULL DEFAULT 0 CHECK (version >= 0),
   CHECK (length(id) > 0 AND length(owner_id) > 0)
 );
+CREATE INDEX tenote_documents_deleted_at_idx ON tenote_documents (deleted_at) WHERE deleted_at IS NOT NULL;

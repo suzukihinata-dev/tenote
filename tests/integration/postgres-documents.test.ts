@@ -15,6 +15,7 @@ import { createCredentialService } from "../../server/auth/credentials.ts";
 import { createSessionService } from "../../server/auth/sessions.ts";
 import { createAuthHttpHandler } from "../../server/auth/http-prototype.ts";
 import { createPostgresAuthRateLimiter, type AuthLimitPolicies } from "../../server/auth/postgres-rate-limit.ts";
+import { createPostgresCleanup } from "../../server/documents/postgres-cleanup.ts";
 import { validateTestDatabase } from "./validate-test-database.ts";
 import type { TenoteDocument } from "../../src/contracts/document.ts";
 
@@ -159,7 +160,7 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 404);
     assert.equal((await alice("/auth/logout", {})).status, 204);
     assert.equal((await alice("/api/documents")).status, 401);
-    const limitPolicy: AuthLimitPolicies = { source: Object.fromEntries(["csrf", "register", "login", "session", "logout"].map(key => [key, { max: 2, seconds: 300 }])) as AuthLimitPolicies["source"], credential: { login: { max: 2, seconds: 300 }, register: { max: 2, seconds: 300 } } };
+    const limitPolicy: AuthLimitPolicies = { source: Object.fromEntries(["csrf", "register", "login", "session", "logout", "share"].map(key => [key, { max: 2, seconds: 300 }])) as AuthLimitPolicies["source"], credential: { login: { max: 2, seconds: 300 }, register: { max: 2, seconds: 300 } } };
     const limiterA = createPostgresAuthRateLimiter(query(first), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
     const limiterB = createPostgresAuthRateLimiter(query(second), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
     const limitRequest = new Request("https://tenote.test/auth/login");
@@ -169,10 +170,27 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal(await limiterB.allowCredentials(limitRequest, "login", "some-user"), true);
     assert.equal(await limiterA.allowCredentials(limitRequest, "login", "some-user"), false);
     assert.equal(await limiterA.allowCredentials(limitRequest, "login", "other-user"), true);
+    assert.deepEqual(await Promise.all([limiterA.allow(limitRequest, "share"), limiterB.allow(limitRequest, "share"), limiterA.allow(limitRequest, "share")]), [true, true, false]);
     const limitRows = await first.query("SELECT bucket_key FROM tenote_auth_limits");
     assert.ok(limitRows.rows.every(row => /^[a-f0-9]{64}$/.test(row.bucket_key) && !row.bucket_key.includes("some-user")));
     await first.query("UPDATE tenote_auth_limits SET expires_at = clock_timestamp() - interval '1 second'");
     assert.equal(await limiterA.allow(limitRequest, "login"), true);
+
+    await first.query(`INSERT INTO tenote_documents (id, owner_id, title, text_body, spans, updated_at, deleted_at) VALUES
+      ('cleanup-old', 'alice', 'old', '', '[]', clock_timestamp(), clock_timestamp() - interval '721 hours'),
+      ('cleanup-recent', 'alice', 'recent', '', '[]', clock_timestamp(), clock_timestamp() - interval '719 hours')`);
+    await first.query("INSERT INTO tenote_shares (id, owner_id, document_id, token_hash, mode, snapshot) VALUES ($1, 'alice', 'cleanup-old', $2, 'snapshot', '{}'::jsonb)", [randomUUID(), Buffer.alloc(32, 5).toString("hex")]);
+    const aliceId = (await first.query("SELECT id FROM tenote_credentials WHERE username = 'alice-test'")).rows[0].id;
+    await first.query("INSERT INTO tenote_sessions (token_hash, user_id, expires_at_ms) VALUES ($1, $2, $3), ($4, $2, $5)", [Buffer.alloc(32, 6).toString("hex"), aliceId, String(Date.now() - 1000), Buffer.alloc(32, 7).toString("hex"), String(Date.now() + 60_000)]);
+    await first.query("INSERT INTO tenote_auth_limits (bucket_key, attempts, expires_at) VALUES ($1, 1, clock_timestamp() - interval '1 second'), ($2, 1, clock_timestamp() + interval '1 hour')", ["8".repeat(64), "9".repeat(64)]);
+    const cleanup = createPostgresCleanup(query(first));
+    const counts = await cleanup.run();
+    assert.ok(counts.documents >= 1 && counts.sessions >= 1 && counts.limits >= 1);
+    assert.equal((await first.query("SELECT id FROM tenote_documents WHERE id = 'cleanup-old'")).rowCount, 0);
+    assert.equal((await first.query("SELECT id FROM tenote_documents WHERE id = 'cleanup-recent'")).rowCount, 1);
+    assert.equal((await first.query("SELECT id FROM tenote_shares WHERE document_id = 'cleanup-old'")).rowCount, 0);
+    assert.equal((await first.query("SELECT token_hash FROM tenote_sessions WHERE token_hash = $1", [Buffer.alloc(32, 6).toString("hex")])).rowCount, 0);
+    assert.equal((await first.query("SELECT token_hash FROM tenote_sessions WHERE token_hash = $1", [Buffer.alloc(32, 7).toString("hex")])).rowCount, 1);
   } finally {
     await first.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     await Promise.all([first.end(), second.end()]);

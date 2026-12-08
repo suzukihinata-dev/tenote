@@ -6,9 +6,9 @@ Node.js 22.12 以降と npm を使用する。`npm ci` で依存関係を入れ�
 
 通常の `npm run dev` とビルドでは、文書はブラウザ内 (IndexedDB) に保存される。アプリは Vercel API 関数経由のサーバー保存にも対応しており、`VITE_TENOTE_API_ENABLED=true` を指定してビルドした場合だけ、ユーザー名認証・Neon 保存・削除後30日以内の復元・共有を使う。この切替はまだ公開環境で有効化していない。切替後は文書本文と入力属性がサーバーへ送られ、ログインしたアカウントに紐づく。共有 URL を知る人はログインなしで共有文書を閲覧できる。リンクを渡す前に内容を確認し、不要になったら停止すること。共有 URL を受け取った人が保存したコピーは停止後も回収できない。
 
-Vercel 関数は `TENOTE_SERVER_ENABLED=true`、`DATABASE_URL`、`TENOTE_ORIGIN`、`TENOTE_RATE_SECRET` をサーバー側の環境設定として必要とする。`DATABASE_URL` は TLS 検証を有効にした Neon 接続文字列、`TENOTE_ORIGIN` は公開サイトの HTTPS オリジン、`TENOTE_RATE_SECRET` は32バイト以上の16進秘密値を指定する。これらの値を `VITE_` 変数、Git、クライアントへ出力される場所へ置かない。スキーマは `server/auth/sql/` と `server/documents/sql/` の候補ファイルを確認し、接続先を確かめてから手動適用する。候補 SQL は自動適用されない。本番用の値とスキーマを整えるまでは `VITE_TENOTE_API_ENABLED=false` のままにする。
+Vercel 関数は `TENOTE_SERVER_ENABLED=true`、`DATABASE_URL`、`TENOTE_ORIGIN`、`TENOTE_RATE_SECRET` をサーバー側の環境設定として必要とする。`DATABASE_URL` は TLS 検証を有効にした Neon 接続文字列、`TENOTE_ORIGIN` は公開サイトの HTTPS オリジン、`TENOTE_RATE_SECRET` は32バイト以上の16進秘密値を指定する。日次消去処理には追加で `CRON_SECRET`（32文字以上）を設定する。Vercel は本番配置で毎日 UTC 02:00 に消去関数を呼び出し、関数は Bearer 秘密値を照合する。文書の削除から720時間を経過した行と関連共有、期限切れセッション・試行制限行を消す。これらの値を `VITE_` 変数、Git、クライアントへ出力される場所へ置かない。スキーマは `server/auth/sql/` と `server/documents/sql/` の候補ファイルを確認し、接続先を確かめてから手動適用する。候補 SQL は自動適用されない。本番用の値とスキーマを整えるまでは `VITE_TENOTE_API_ENABLED=false` のままにする。
 
-`vercel build --yes` は API 関数と静的画面のローカル成果物を作るが、実際の配置、環境変数設定、公開 URL の稼働確認は行わない。Neon の結合試験は期限付きのスキーマ限定ブランチだけで行い、[Neon 結合試験の手順](#ローカル-postgresql-による文書保存の結合テスト) を使う。
+`vercel build --yes` は API 関数と静的画面のローカル成果物を作るが、実際の配置、環境変数設定、公開 URL の稼働確認は行わない。この Mac で生成した関数には macOS 用 Argon2 ネイティブバイナリが含まれるため、成果物を `vercel deploy --prebuilt` でそのまま公開しない。公開時は Vercel 側で Linux 用依存関係をインストールするソースビルドを使い、配置後に登録とログインを確認する。Neon の結合試験は期限付きのスキーマ限定ブランチだけで行い、[Neon 結合試験の手順](#ローカル-postgresql-による文書保存の結合テスト) を使う。
 
 キーボードだけで操作できるように、ログイン後は「新しい文書」、文書を作成・開いた後は本文、ログアウト後はログイン欄の最初の入力欄へフォーカスを移す。保存ボタンを押した後は保存ボタンへフォーカスを戻す。
 
