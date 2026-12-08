@@ -42,7 +42,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   accountTitle.id = "account-delete-title";
   accountTitle.textContent = "アカウントの削除";
   const accountExplanation = doc.createElement("p");
-  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を削除します。元に戻せません。削除後のデータベース事業者バックアップからの消去時期は確認できていません。";
+  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を通常の利用画面から削除します。利用者は元に戻せません。Neon の復元用変更履歴は最大6時間です。Neon の公開文書にはデータバックアップを30日保持するとあります。削除したデータがバックアップから消える時期は未確認で、運営側の復旧操作により削除前の状態が戻る可能性があります。";
   const showDeleteForm = doc.createElement("button");
   showDeleteForm.type = "button";
   showDeleteForm.textContent = "アカウント削除へ進む";
@@ -178,7 +178,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     event.preventDefault();
     if (busy || !transport || !authenticated || !deleteForm.reportValidity()) return;
     if (options.canSignOut && !options.canSignOut()) return;
-    if (!doc.defaultView?.confirm("アカウント、保存文書、共有リンクを削除します。この操作は元に戻せません。削除してよいですか？")) return;
+    if (!doc.defaultView?.confirm("アカウント、保存文書、共有リンクを削除します。利用者は元に戻せません。運営側の復旧操作で削除前の状態が戻ることがあります。削除してよいですか？")) return;
     busy = true;
     status.textContent = "アカウントと保存データを削除しています…";
     render();
