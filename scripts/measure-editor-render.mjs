@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 実際の編集部品で、入力イベントから次の描画フレームまでを測る探索用ツール。
+ * 実際の編集部品で、ブラウザーの入力イベント記録と描画フレームを測るツール。
  * OS の日本語入力と日本語確定は経由しないため、R1-031 の正式判定には単独で使わない。
  * 実行: node scripts/measure-editor-render.mjs [--out path.json]
  */
@@ -38,23 +38,41 @@ try {
     const textarea = target.querySelector("textarea");
     if (!textarea) throw new Error("本文欄がありません");
     window.__tenoteSamples = [];
+    window.__tenoteEventEntries = [];
+    const observerSupported = PerformanceObserver.supportedEntryTypes.includes("event");
+    if (observerSupported) {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (entry.name === "input") window.__tenoteEventEntries.push({ startTime: entry.startTime, duration: entry.duration, interactionId: entry.interactionId });
+        }
+      }).observe({ type: "event", buffered: true, durationThreshold: 16 });
+    }
     document.addEventListener("input", event => {
       if (event.target !== textarea) return;
       const started = performance.now();
-      requestAnimationFrame(() => requestAnimationFrame(() => window.__tenoteSamples.push(performance.now() - started)));
+      requestAnimationFrame(() => requestAnimationFrame(() => window.__tenoteSamples.push({ rafMs: performance.now() - started, eventTime: event.timeStamp })));
     }, true);
     const center = text.indexOf("t", 50_000);
     const end = text.lastIndexOf("t");
-    return { textLengthUtf16: text.length, initialSpanCount: spans.length, positions: { start: text.indexOf("t"), center, end } };
+    return { textLengthUtf16: text.length, initialSpanCount: spans.length, observerSupported, positions: { start: text.indexOf("t"), center, end } };
   });
   const field = page.locator("textarea[aria-label='本文']");
+  const takeMeasurement = async () => {
+    await page.waitForFunction(() => window.__tenoteSamples.length === 1);
+    const sample = await page.evaluate(() => window.__tenoteSamples.shift());
+    let eventTiming = null;
+    try {
+      await page.waitForFunction(time => window.__tenoteEventEntries.some(entry => Math.abs(entry.startTime - time) < 1), sample.eventTime, { timeout: 1500 });
+      eventTiming = await page.evaluate(time => window.__tenoteEventEntries.find(entry => Math.abs(entry.startTime - time) < 1) ?? null, sample.eventTime);
+    } catch { /* 未記録の入力は欠測として数える */ }
+    return { rafMs: sample.rafMs, eventTimingMs: eventTiming?.duration ?? null, interactionId: eventTiming?.interactionId ?? null };
+  };
   const measureOne = async (position, operation) => {
     await page.evaluate(() => { window.__tenoteSamples.length = 0; });
     if (operation === "insert") {
       await field.evaluate((element, cursor) => { element.focus(); element.setSelectionRange(cursor, cursor); }, position);
       await page.keyboard.press("x");
-      await page.waitForFunction(() => window.__tenoteSamples.length === 1);
-      const value = await page.evaluate(() => window.__tenoteSamples.shift());
+      const value = await takeMeasurement();
       await page.keyboard.press("Backspace");
       await page.waitForFunction(() => window.__tenoteSamples.length === 1);
       await page.evaluate(() => { window.__tenoteSamples.length = 0; });
@@ -62,8 +80,7 @@ try {
     }
     await field.evaluate((element, cursor) => { element.focus(); element.setSelectionRange(cursor, cursor + 1); }, position);
     await page.keyboard.press("Backspace");
-    await page.waitForFunction(() => window.__tenoteSamples.length === 1);
-    const value = await page.evaluate(() => window.__tenoteSamples.shift());
+    const value = await takeMeasurement();
     await field.evaluate((element, cursor) => { element.focus(); element.setSelectionRange(cursor, cursor); }, position);
     await page.keyboard.press("x");
     await page.waitForFunction(() => window.__tenoteSamples.length === 1);
@@ -76,15 +93,20 @@ try {
       const samples = [];
       for (let i = 0; i < 5; i++) await measureOne(position, operation);
       for (let i = 0; i < 100; i++) samples.push(await measureOne(position, operation));
-      const sorted = [...samples].sort((a, b) => a - b);
-      conditions.push({ location, operation, count: samples.length, p95Ms: sorted[Math.ceil(0.95 * sorted.length) - 1], maxMs: sorted.at(-1), medianMs: sorted[Math.floor(sorted.length / 2)], over100ms: samples.filter(value => value > 100).length });
+      const frameSamples = samples.map(sample => sample.rafMs).sort((a, b) => a - b);
+      const eventSamples = samples.map(sample => sample.eventTimingMs).filter(value => value !== null).sort((a, b) => a - b);
+      conditions.push({
+        location, operation, count: samples.length,
+        frameProxy: { p95Ms: frameSamples[Math.ceil(0.95 * frameSamples.length) - 1], maxMs: frameSamples.at(-1), medianMs: frameSamples[Math.floor(frameSamples.length / 2)] },
+        eventTiming: { count: eventSamples.length, missing: samples.length - eventSamples.length, p95Ms: eventSamples.length ? eventSamples[Math.ceil(0.95 * eventSamples.length) - 1] : null, maxMs: eventSamples.at(-1) ?? null, over100ms: eventSamples.filter(value => value > 100).length },
+      });
     }
   }
   const result = {
-    measuredAt: new Date().toISOString(), scope: "real_editor_input_to_second_animation_frame_exploratory_not_formal_acceptance",
+    measuredAt: new Date().toISOString(), scope: "english_input_event_timing_only_formal_acceptance_incomplete",
     host: { platform: platform(), release: release(), architecture: arch(), cpu: cpus()[0]?.model ?? "unknown", memoryGiB: Math.round(totalmem() / 1024 ** 3), node: process.version, chrome: await browser.version() },
     document: positions,
-    method: { conditionsPerLocation: 100, warmupPerCondition: 5, nextFrameMeasurement: "two requestAnimationFrame callbacks after trusted input; browser paint trace not captured", ime: "not tested; OS Japanese input must be measured separately" },
+    method: { conditionsPerLocation: 100, warmupPerCondition: 5, eventTiming: "信頼された入力イベントに対応する入力イベントタイミング記録(PerformanceEventTiming)のduration。ブラウザーの記録しきい値未満や未記録は欠測。", frameProxy: "信頼された入力後、requestAnimationFrame を2回待つ診断値。描画記録ではない。", ime: "OS 日本語入力の確定は未測定。別途測定が必要。" },
     conditions,
   };
   const serialized = `${JSON.stringify(result, null, 2)}\n`;
