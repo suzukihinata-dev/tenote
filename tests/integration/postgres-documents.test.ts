@@ -173,7 +173,7 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal((await viewer("/api/shared", undefined, { "x-share-token": shared.token })).status, 404);
     assert.equal((await alice("/auth/logout", {})).status, 204);
     assert.equal((await alice("/api/documents")).status, 401);
-    const limitPolicy: AuthLimitPolicies = { source: Object.fromEntries(["csrf", "register", "login", "session", "logout", "share"].map(key => [key, { max: 2, seconds: 300 }])) as AuthLimitPolicies["source"], credential: { login: { max: 2, seconds: 300 }, register: { max: 2, seconds: 300 } } };
+    const limitPolicy: AuthLimitPolicies = { source: Object.fromEntries(["csrf", "register", "login", "session", "logout", "documents", "share"].map(key => [key, { max: 2, seconds: 300 }])) as AuthLimitPolicies["source"], credential: { login: { max: 2, seconds: 300 }, register: { max: 2, seconds: 300 } } };
     const limiterA = createPostgresAuthRateLimiter(query(first), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
     const limiterB = createPostgresAuthRateLimiter(query(second), async () => "trusted-client", Buffer.alloc(32, 1), limitPolicy);
     const limitRequest = new Request("https://tenote.test/auth/login");

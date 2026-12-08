@@ -10,7 +10,7 @@ export interface AuthLimitPolicies { source: Record<Action, Policy>; credential:
 
 /** 値は暫定。実際の負荷と利用環境に合わせて決める。 */
 export const suggestedAuthLimits: AuthLimitPolicies = {
-  source: { csrf: { max: 120, seconds: 300 }, register: { max: 20, seconds: 300 }, login: { max: 30, seconds: 300 }, session: { max: 240, seconds: 300 }, logout: { max: 120, seconds: 300 }, share: { max: 120, seconds: 300 } },
+  source: { csrf: { max: 120, seconds: 300 }, register: { max: 20, seconds: 300 }, login: { max: 30, seconds: 300 }, session: { max: 240, seconds: 300 }, logout: { max: 120, seconds: 300 }, documents: { max: 300, seconds: 300 }, share: { max: 120, seconds: 300 } },
   credential: { register: { max: 10, seconds: 300 }, login: { max: 10, seconds: 300 } },
 };
 function checkPolicy(policy: Policy): void {
@@ -24,7 +24,7 @@ function checkPolicy(policy: Policy): void {
  */
 export function createPostgresAuthRateLimiter(query: LimitQuery, clientIdentity: TrustedClientIdentity, secret: Uint8Array, policies: AuthLimitPolicies = suggestedAuthLimits): AuthRateLimiter {
   if (secret.byteLength < 32 || typeof clientIdentity !== "function") throw new Error("制限設定が不正です");
-  for (const key of ["csrf", "register", "login", "session", "logout", "share"] as const) checkPolicy(policies.source[key]);
+  for (const key of ["csrf", "register", "login", "session", "logout", "documents", "share"] as const) checkPolicy(policies.source[key]);
   for (const key of ["register", "login"] as const) checkPolicy(policies.credential[key]);
   // 呼び出し後に鍵や設定が変更されても制限が緩和されないよう複製する。
   const key = Buffer.from(secret);
