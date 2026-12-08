@@ -88,6 +88,16 @@ export class DocumentHistory {
     this.future = [];
   }
 
+  /**
+   * タイトルは本文と属性の編集履歴に含めない。
+   * どの状態にも同じタイトルを持たせ、元に戻す・やり直しでタイトルが戻らないようにする。
+   */
+  rename(title: string): void {
+    this.current.title = title;
+    for (const snapshot of this.past) snapshot.title = title;
+    for (const snapshot of this.future) snapshot.title = title;
+  }
+
   undo(): TenoteDocument | null {
     if (this.past.length === 0) return null;
     const current = pack(this.current);

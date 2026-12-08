@@ -6,6 +6,20 @@ export interface DocumentListActions {
   onOpen(id: string): void;
   onDelete(expected: TenoteDocument): Promise<CheckedDeleteResult>;
   onRefresh(): void;
+  onShare?(document: TenoteDocument): void;
+}
+
+export interface DocumentListOptions {
+  /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
+  headingLevel?: "h2" | "h3";
+  recoveryAvailable?: boolean;
+}
+
+/** 端末の時計と設定で表示する。並び順の判定には使わない。 */
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** 一覧の表示と削除確認。取得、未保存の確認、編集画面への遷移は呼び出し側が担う。 */
@@ -17,10 +31,12 @@ export class DocumentList {
   private conflict = false;
   private readonly root: HTMLElement;
   private readonly actions: DocumentListActions;
+  private readonly options: DocumentListOptions;
 
-  constructor(root: HTMLElement, actions: DocumentListActions) {
+  constructor(root: HTMLElement, actions: DocumentListActions, options: DocumentListOptions = {}) {
     this.root = root;
     this.actions = actions;
+    this.options = options;
   }
 
   setDocuments(documents: TenoteDocument[]): void {
@@ -63,7 +79,7 @@ export class DocumentList {
     const doc = this.root.ownerDocument;
     const section = doc.createElement("section");
     section.setAttribute("aria-label", "保存した文書");
-    const heading = doc.createElement("h2");
+    const heading = doc.createElement(this.options.headingLevel ?? "h2");
     heading.textContent = "保存した文書";
     section.append(heading);
     const create = this.button("新しい文書", () => this.actions.onCreate());
@@ -79,9 +95,19 @@ export class DocumentList {
         const item = doc.createElement("li");
         const name = document.title.trim() || "無題の文書";
         item.append(this.button(name, () => this.actions.onOpen(document.id)));
+        // 無題の文書を見分けられるよう、更新日時を添える。
+        const updated = doc.createElement("time");
+        updated.dateTime = document.updatedAt;
+        updated.textContent = formatTimestamp(document.updatedAt);
+        item.append(updated);
+        if (this.actions.onShare) {
+          const share = this.button("共有", () => this.actions.onShare?.(structuredClone(document)));
+          share.setAttribute("aria-label", `「${name}」を共有`);
+          item.append(share);
+        }
         if (this.confirmingId === document.id) {
           const question = doc.createElement("p");
-          question.textContent = `「${name}」を削除しますか？ 削除後は復元できません。`;
+          question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
           item.append(question);
           const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
           confirm.dataset.confirmDelete = "";

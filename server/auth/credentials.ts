@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 
-/** 試作：HTTP 接続・セッション管理・認可・レート制限は含まない。 */
+/** Argon2id を使う認証情報の処理。HTTP、セッション、認可、試行制限は別部品が担う。 */
 export interface CredentialRecord {
   id: string;
   username: string;
@@ -25,8 +25,7 @@ function validPassword(value: unknown): value is string {
 }
 
 /**
- * 一時的な認証部品。公開エンドポイントに接続する前に分散レート制限、
- * セッション・CSRF 保護、所有者認可を実装し、独立して検証する必要がある。
+ * Argon2id でハッシュ化し、存在しないユーザーにもダミーハッシュを照合する。
  */
 export async function createCredentialService(repository: CredentialRepository) {
   // 不在ユーザーの検証にも Argon2id を使い、単純な時間差を抑える。

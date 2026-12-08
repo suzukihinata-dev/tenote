@@ -16,7 +16,7 @@ function createFakeTransport(): UsernameAuthTransport {
     async deleteByTokenHash(hash) { sessions.delete(hash); },
   }, () => 1000);
   const handler = createAuthHttpHandler({ origin, sessionTtlMs: 1000, sessions: sessionService,
-    rateLimiter: { async allow() { return true; } }, credentials: {
+    rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } }, credentials: {
       async register(username, password) {
         if (typeof username !== "string" || typeof password !== "string" || users.has(username)) return null;
         users.set(username, password);
@@ -49,6 +49,7 @@ test("偽 HTTP によるユーザー名登録・ログイン・ログアウト�
   window.document.body.append(root);
   const view = mountUsernameAuthPrototype(root as unknown as HTMLElement, createFakeTransport());
   await window.happyDOM.waitUntilComplete();
+  assert.match(root.textContent!, /復旧機能はありません/);
   assert.match(root.textContent!, /ログインしてください/);
   root.querySelectorAll("button")[1].click();
   const username = root.querySelector<HTMLInputElement>('input[autocomplete="username"]')!;

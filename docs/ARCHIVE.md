@@ -20,6 +20,22 @@
   - 新規文書の編集画面で、選択範囲を直接入力・複数行の貼り付け・改行・入力元を特定しない挿入で置き換え、選択範囲を削除して入力した際に、前後の属性と表示が保たれ、置換部分に操作に応じた属性が付くことをブラウザで確認。元に戻す・やり直しでも本文と属性を一体で戻す。保存済み文書を開いてからの同じ確認は R1-024。
 - [x] R1-035 編集画面の基本操作と表示の確認をキーボードで行えるようにする @suzukihinata-dev ([#55](https://github.com/suzukihinata-dev/tenote/issues/55))
   - R1-028 のうち保存・削除以外の部分。ログイン後に「新しい文書」へ、新規文書の作成後に本文へ、ログアウト後にログイン欄の最初の入力欄へフォーカスを移す。マウスを使わずに作成・編集・元に戻す・やり直し・表示の確認・テキストの書き出し・破棄の確認・ログアウトと再ログインができることを実ブラウザで確認。保存・削除のキーボード対応は R1-028 で R1-024・R1-027 の後に確認する。スクリーンリーダーでの読み上げは未確認。
+- [x] R1-037 閲覧用 URL による文書共有を実装する @suzukihinata-dev ([#63](https://github.com/suzukihinata-dev/tenote/issues/63))
+  - 固定版・最新版の共有、所有者による作成・停止、未ログイン閲覧、削除中の非公開と復元後の再公開を実装。期限付き・スキーマ限定 Neon ブランチで認証・HTTP・Chromium と接続して確認し、別アカウントの権限拒否を実 PostgreSQL で検証。独立した2 DB 接続による同時作成と同一リンクの同時停止も確認し、3件の Neon 結合試験が成功 ([受け入れ確認](ACCEPTANCE-CHECK.md)、[PR #64](https://github.com/suzukihinata-dev/tenote/pull/64)、[PR #67](https://github.com/suzukihinata-dev/tenote/pull/67)、[PR #71](https://github.com/suzukihinata-dev/tenote/pull/71))。Vercel 公開環境と本番 IP 判定は未確認。
+- [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
+  - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
+- [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))
+  - 更新が新しい順に更新日時を添えた一覧から文書を識別して開き、編集を続けられる。未保存の変更があるまま切り替えるときは確認する。2件の保存と再編集をアプリ本体で確認。
+- [x] R1-026 保存結果の通知と失敗時の再試行を実装する @suzukihinata-dev ([#28](https://github.com/suzukihinata-dev/tenote/issues/28))
+  - 保存中・成功・失敗・未保存・競合を区別して表示し、失敗時は編集内容を保ったまま再試行できる。別タブで更新された文書への保存は上書きせず、属性を含む編集を別文書として保存できる。アプリ本体で確認。
+- [x] R1-027 確認付きの文書削除を実装する @suzukihinata-dev ([#29](https://github.com/suzukihinata-dev/tenote/issues/29))
+  - 削除対象を示して確認し、取り消せる。確定すると一覧から消え、再読み込み後も残らないことをアプリ本体で確認。暫定の削除は復元できず、削除後30日間の復旧は Neon 保存の設計待ち。
+- [x] R1-028 基本操作のキーボード対応を実装する @suzukihinata-dev ([#30](https://github.com/suzukihinata-dev/tenote/issues/30))
+  - 保存は保存ボタンと ⌘S / Ctrl+S、削除は一覧の「削除」から確認の「削除する」までキーボードで行える。保存後に保存ボタンへ、削除後に「新しい文書」へフォーカスを戻す。マウスを使わずに作成・編集・保存・削除・表示の確認ができることを R1-035 と併せてブラウザで確認。スクリーンリーダーでの読み上げは未確認。
+- [x] R1-030 対応環境で基本操作と入力方式を確認する @suzukihinata-dev ([#32](https://github.com/suzukihinata-dev/tenote/issues/32))
+  - 基準端末の Chrome 158 で英数字入力・編集・複数行の貼り付け・保存を自動テストで確認。OS の日本語入力エンジン (Google 日本語入力、macOS 標準) による変換・候補変更・確定・取り消し、貼り付け、保存と再読み込みを `scripts/verify-japanese-input.mjs` で自動入力して確認し、結果と未確認の環境を [対応環境での確認](ENVIRONMENT-VERIFICATION.md) に記録。Zen、Windows、他のブラウザ、音声入力、実際の Neon 認証は未確認。
+- [x] R1-032 要件定義書の受け入れ確認を実施する @suzukihinata-dev ([#34](https://github.com/suzukihinata-dev/tenote/issues/34))
+  - 未決定事項を確認条件へ反映し、受け入れ確認の流れの1〜5をアプリ本体で確認して [受け入れ確認の記録](ACCEPTANCE-CHECK.md) に結果を記録。保存先は暫定のため、Neon での保存・復旧・共有、性能 (R1-031)、保護の説明 (R1-029)、実際の認証は合格として扱わず、実装後に確認し直す。
 
 - [x] R1-008 入力方式ごとの属性の扱いを検証して決める @KMC-Y-Kimura @suzukihinata-dev ([#10](https://github.com/suzukihinata-dev/tenote/issues/10))
   - Zen・Google 日本語入力での変換・取消しと貼り付け、および Chrome の自動操作による複数行貼り付けを確認し、入力元・速度の扱いを [観測記録](INPUT-METHOD-OBSERVATION.md) に記載。音声入力および Chrome・macOS 標準日本語入力による変換の実機確認は利用者の指示で今回はスキップし、未検証。実際の編集画面での属性維持は R1-017・R1-023・R1-030 で確認する。
@@ -33,6 +49,8 @@
   - 初期版の UTF-8 テキスト書き出しを採用し、本文以外の入力属性等を含めない方針を [要件定義書](REQUIREMENTS.md) に記載。
 - [x] R1-007 入力速度の測定方法と表示区分を決める @suzukihinata-dev ([#9](https://github.com/suzukihinata-dev/tenote/issues/9))
   - 共同担当者の [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を採用。単一文字の直接入力を測定し、区分・色・初回・中断時の扱いと境界確認方法を記載。境界値は自動テスト済み。表示の見え方と日本語入力の実環境検証は別タスクとして未完了。
+- [x] R1-017 日本語入力の変換と確定を扱う @KMC-Y-Kimura @suzukihinata-dev ([#19](https://github.com/suzukihinata-dev/tenote/issues/19))
+  - 変換中は文書を変えず、確定した文字は入力元不明・速度不明として扱い、候補変更を確定文字として記録しない。取り消しでは確定済みの本文と属性を保つ。ブラウザの自動変換に加え、OS の入力エンジン (Google 日本語入力、macOS 標準) でアプリ本体の画面に確認 ([観測記録](INPUT-METHOD-OBSERVATION.md))。Zen や他のブラウザ、音声入力は未確認。
 - [x] R1-009 詳細な操作履歴の保存と再生の要否を決める @suzukihinata-dev ([#11](https://github.com/suzukihinata-dev/tenote/issues/11))
   - 初期版は収集・保存・再生しない。[詳細な操作履歴の方針](HISTORY-POLICY.md) に、表示用の属性との区別、編集中の一時的な履歴（メモリ上・最大100件・非永続）、収集する場合に決める項目（目的・粒度・保存期間・説明・削除方法）を記載。編集と元に戻す・やり直しのどの状態も文書と範囲は契約の項目だけでできていることを自動テストで確認。
 - [x] R1-001 TASK.mdの記述規約を整える @suzukihinata-dev

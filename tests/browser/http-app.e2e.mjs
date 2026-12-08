@@ -1,0 +1,139 @@
+import { test } from "node:test";
+import { strictEqual } from "node:assert";
+import { openApp } from "./app-harness.mjs";
+
+test("試験用の認証と HTTP 保存先を実際の編集画面に接続し、再読込とアカウント分離を確認する", { timeout: 60000 }, async t => {
+  const { page, origin, close } = await openApp(t);
+  t.diagnostic("このテストの認証・HTTP 保存先は sessionStorage を使う模擬実装。Neon や実サーバーは使用しない。");
+  try {
+    await page.goto(`${origin}/`);
+    const mount = async () => {
+      await page.evaluate(async () => {
+        const { mountApp } = await import("/src/ui/app.ts");
+        document.body.replaceChildren(document.createElement("div"));
+        const transport = async (path, init) => {
+          const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+          const get = key => JSON.parse(sessionStorage.getItem(key) ?? "null");
+          const set = (key, value) => sessionStorage.setItem(key, JSON.stringify(value));
+          let user = get("fake-user");
+          if (path === "/auth/session") return response({ authenticated: Boolean(user) });
+          if (path === "/auth/csrf") return response({ csrfToken: "A".repeat(43) });
+          if (path === "/auth/login") { user = JSON.parse(init.body).username; set("fake-user", user); return response({ ok: true }); }
+          if (path === "/auth/logout") { set("fake-user", null); return response({ ok: true }); }
+          const shares = get("fake-shares") ?? [];
+          if (path === "/api/shared") {
+            const found = shares.find(item => item.token === init.headers?.["X-Share-Token"] && !item.revoked);
+            const doc = (get("fake-docs") ?? {})[found?.documentId];
+            return found && doc && !doc.deleted ? response({ document: found.mode === "snapshot" ? found.snapshot : { title: doc.document.title, text: doc.document.text, spans: doc.document.spans } }) : response({}, 404);
+          }
+          if (!user) return response({}, 401);
+          const docs = get("fake-docs") ?? {};
+          if (path.startsWith("/api/shares")) {
+            if (init.method === "GET") {
+              const id = new URL(path, location.href).searchParams.get("documentId");
+              return response({ shares: shares.filter(item => item.owner === user && item.documentId === id).map(({ id, mode, createdAt, revoked }) => ({ id, mode, createdAt, revoked })) });
+            }
+            const input = JSON.parse(init.body);
+            if (input.action === "create") {
+              const doc = docs[input.documentId];
+              if (!doc || doc.owner !== user || doc.deleted) return response({}, 404);
+              const item = { id: crypto.randomUUID(), owner: user, documentId: input.documentId, token: "A".repeat(43), mode: input.mode, createdAt: new Date().toISOString(), revoked: false, snapshot: { title: doc.document.title, text: doc.document.text, spans: doc.document.spans } };
+              shares.push(item); set("fake-shares", shares);
+              return response({ token: item.token, share: { id: item.id, mode: item.mode, createdAt: item.createdAt, revoked: false } }, 201);
+            }
+            const item = shares.find(share => share.id === input.shareId && share.owner === user && !share.revoked);
+            if (!item) return response({}, 404);
+            item.revoked = true; set("fake-shares", shares); return response({ ok: true });
+          }
+          if (init.method === "GET") {
+            if (path === "/api/documents") return response({ documents: Object.values(docs).filter(item => item.owner === user && !item.deleted).map(({ document, version }) => ({ document, version })) });
+            if (path === "/api/documents?deleted=1") return response({ documents: Object.values(docs).filter(item => item.owner === user && item.deleted).map(({ document, version }) => ({ id: document.id, title: document.title, version, deletedAt: "2026-12-07T00:00:00.000Z", expiresAt: "2027-01-06T00:00:00.000Z" })) });
+            const id = new URL(path, location.href).searchParams.get("id");
+            const found = docs[id];
+            return found && found.owner === user && !found.deleted ? response({ document: found.document, version: found.version }) : response({}, 404);
+          }
+          const input = JSON.parse(init.body);
+          const id = input.document?.id ?? input.id;
+          const found = docs[id];
+          if (input.action === "create") {
+            if (found) return response({}, 409);
+            docs[id] = { owner: user, document: input.document, version: "0", deleted: false };
+          } else {
+            if (!found || found.owner !== user || found.version !== input.version || (input.action === "restore" ? !found.deleted : found.deleted)) return response({}, 409);
+            found.version = String(Number(found.version) + 1);
+            if (input.action === "delete") found.deleted = true;
+            else if (input.action === "restore") found.deleted = false;
+            else found.document = input.document;
+          }
+          set("fake-docs", docs);
+          return input.action === "delete" || input.action === "restore" ? response({ version: docs[id].version }) : response({ document: docs[id].document, version: docs[id].version }, input.action === "create" ? 201 : 200);
+        };
+        mountApp(document.querySelector("div"), { httpTransport: transport });
+      });
+    };
+    const login = async name => {
+      await page.locator('input[autocomplete="username"]').fill(name);
+      await page.locator('input[type="password"]').fill("password");
+      await page.getByRole("button", { name: "ログイン", exact: true }).click();
+      await page.getByRole("button", { name: "新しい文書" }).waitFor();
+    };
+    await mount();
+    await login("alice");
+    await page.getByText(/HTTP APIを使う保存画面です/).waitFor();
+    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByLabel("タイトル").fill("文章");
+    await page.getByLabel("本文").fill("hello");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("保存しました。", { exact: true }).waitFor();
+    await page.reload();
+    await mount();
+    await page.getByRole("button", { name: "文章", exact: true }).click();
+    strictEqual(await page.getByLabel("本文").inputValue(), "hello");
+    await page.getByLabel("本文").fill("hello!");
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("保存しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await login("bob");
+    strictEqual(await page.getByRole("button", { name: "文章", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await login("alice");
+    await page.getByRole("button", { name: "文章", exact: true }).waitFor();
+    await page.getByRole("button", { name: "「文章」を削除" }).click();
+    await page.getByText("「文章」を削除しますか？ 削除後30日間は復元できます。").waitFor();
+    await page.getByRole("button", { name: "削除する" }).click();
+    await page.getByRole("button", { name: "文章", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "削除した文書を表示" }).click();
+    await page.getByRole("button", { name: "「文章」を復元" }).click();
+    await page.getByText("文書を復元しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "文章", exact: true }).click();
+    strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
+    await page.getByLabel("本文").fill("hello again");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("保存しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "「文章」を共有" }).click();
+    await page.getByRole("button", { name: "共有リンクを作成" }).click();
+    const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();
+    strictEqual(new URL(shareUrl).hash, `#share=${"A".repeat(43)}`);
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
+    await mount();
+    await page.getByText("共有文書は閲覧専用です。").waitFor();
+    strictEqual(await page.getByRole("heading", { name: "文章" }).count(), 1);
+    await page.getByText("hello again", { exact: true }).first().waitFor();
+    strictEqual(await page.getByRole("button", { name: "保存", exact: true }).count(), 0);
+    await page.evaluate(() => history.replaceState(null, "", "/"));
+    await mount();
+    await login("alice");
+    await page.getByRole("button", { name: "「文章」を共有" }).click();
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", { name: /有効の共有を停止/ }).click();
+    await page.getByText("共有を停止しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
+    await mount();
+    await page.getByText("共有文書が見つからないか、公開が停止されています。", { exact: true }).waitFor();
+  } finally { await close(); }
+});
