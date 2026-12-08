@@ -22,7 +22,7 @@
 - [x] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
   - 直接入力の間隔を計測し、暫定案の境界、本文入力中の表示色、対象外の操作後のリセットをブラウザで確認。編集欄では入力操作を保つテキストエリアの上に同じ文字を色別に重ねて表示する。
 - [x] R1-021 入力速度や入力元が不明な範囲の表示を実装する @suzukihinata-dev ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
-  - 区分ごとの文字と色を [入力属性の表示](ATTRIBUTE-DISPLAY.md) に定め、範囲の一覧と凡例を同じ定義から組み立てる。最初の入力、長い中断後、貼り付け・削除・元に戻すの直後、キー操作と一致しない挿入、変換の確定、時刻を取得できない入力、特定できなかった編集、属性のない文書が推測せず不明表示になることをブラウザで確認。OS の日本語入力エンジンと音声入力での確認は R1-030。
+  - 区分ごとの文字と色を [入力属性の表示](ATTRIBUTE-DISPLAY.md) に定め、範囲の一覧と凡例を同じ定義から組み立てる。最初の入力、長い中断後、貼り付け・削除・元に戻すの直後、キー操作と一致しない挿入、変換の確定、時刻を取得できない入力、特定できなかった編集、属性のない文書が推測せず不明表示になることをブラウザで確認。2026-12-08、Google 日本語入力の変換中プレビューにも不明色を反映することを実機で追加確認。音声入力での確認は R1-030。
 - [x] R1-022 表示の凡例と限界の説明を実装する @suzukihinata-dev ([#24](https://github.com/suzukihinata-dev/tenote/issues/24))
   - 表示の限界（執筆者や心情の証明ではないこと、人が書いたか AI が生成したかの判定ではないこと）、範囲ごとの表示、凡例を未入力のときから画面に示す。凡例と範囲の色と文字の対応、強制された配色で全ての文字が同じ色になっても文字で区分を確認できることをブラウザで確認。各色の白地に対するコントラスト比は計算で確認。色同士の見分けやすさと実際の画面の読みやすさは未確認。
 - [x] R1-023 本文編集時に変更されていない範囲の属性を維持する @suzukihinata-dev ([#25](https://github.com/suzukihinata-dev/tenote/issues/25))
@@ -31,6 +31,8 @@
   - R1-028 のうち保存・削除以外の部分。ログイン後に「新しい文書」へ、新規文書の作成後に本文へ、ログアウト後にログイン欄の最初の入力欄へフォーカスを移す。マウスを使わずに作成・編集・元に戻す・やり直し・表示の確認・テキストの書き出し・破棄の確認・ログアウトと再ログインができることを実ブラウザで確認。保存・削除のキーボード対応は R1-028 で R1-024・R1-027 の後に確認する。スクリーンリーダーでの読み上げは未確認。
 - [x] R1-037 閲覧用 URL による文書共有を実装する @suzukihinata-dev ([#63](https://github.com/suzukihinata-dev/tenote/issues/63))
   - 固定版・最新版の共有、所有者による作成・停止、未ログイン閲覧、削除中の非公開と復元後の再公開を実装。期限付き・スキーマ限定 Neon ブランチで認証・HTTP・Chromium と接続して確認し、別アカウントの権限拒否を実 PostgreSQL で検証。独立した2 DB 接続による同時作成と同一リンクの同時停止も確認し、3件の Neon 結合試験が成功 ([受け入れ確認](ACCEPTANCE-CHECK.md)、[PR #64](https://github.com/suzukihinata-dev/tenote/pull/64)、[PR #67](https://github.com/suzukihinata-dev/tenote/pull/67)、[PR #71](https://github.com/suzukihinata-dev/tenote/pull/71))。Vercel 公開環境と本番 IP 判定は未確認。
+- [x] R1-038 日本語変換中の色プレビューを表示する @suzukihinata-dev ([#89](https://github.com/suzukihinata-dev/tenote/issues/89))
+  - IME の変換中に本文の表示層が古い文書のままで仮文字列を描画していなかった問題を修正。確定前の文書を変えず、仮文字列を不明色で表示し、確定後の本文と属性を維持することを自動テストと Google 日本語入力の実機で確認 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md))。
 - [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
 - [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))
