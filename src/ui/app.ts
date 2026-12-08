@@ -49,6 +49,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       </section>
     </main>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
+  const statusTitle = root.querySelector<HTMLElement>("#status-title")!;
   const documents = root.querySelector<HTMLElement>("[data-documents]")!;
   const workspaceRoot = root.querySelector<HTMLElement>("[data-workspace]")!;
   const recoveryRoot = root.querySelector<HTMLElement>("[data-recovery]")!;
@@ -120,7 +121,12 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
 
   const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
   if (!options.auth && !authUrl) {
-    area.textContent = "認証サービスが設定されていません。";
+    // 認証先が未設定でも、利用者が初回起動で行き止まりにならないよう端末内保存で開く。
+    // IndexedDB はアカウント境界を持たないため、同じブラウザープロファイルを使う人は文書を閲覧できる。
+    statusTitle.textContent = "保存方法";
+    area.textContent = "ログインせず、この端末のブラウザー内に保存して利用しています。ブラウザーデータを消すと文書も失われます。同じブラウザーを使える人は保存した文書を閲覧できます。";
+    documents.hidden = false;
+    openWorkspace(false);
     return;
   }
   try { mountAuthView(area, options.auth ?? createNeonAuthService(authUrl), {

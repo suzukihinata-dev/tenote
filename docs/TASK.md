@@ -23,7 +23,7 @@
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。
 
-`REQUIREMENTS.md` は草案。Neon 保存、手動保存、共有、詳細な操作履歴の非保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を初期方針とする。Vercel API 版の認証・保存・共有・削除後720時間の復元は実装し、期限付き Neon ブランチで確認済み。保持方針の承認、本番環境、Neon のバックアップ保証は未確認であり、アカウント削除・認証情報の回復は未実装。既定ビルドはブラウザ内 (IndexedDB) 保存を継続する。
+`REQUIREMENTS.md` は草案。Neon 保存、手動保存、共有、詳細な操作履歴の非保存と [入力速度の暫定案](INPUT_SPEED_DRAFT.md) を初期方針とする。Vercel API 版の認証・保存・共有・削除後720時間の復元は実装し、期限付き Neon ブランチで確認済み。保持方針の承認、本番環境、Neon のバックアップ保証は未確認であり、アカウント削除・認証情報の回復は未実装。既定ビルドはログイン不要で、ブラウザ内 (IndexedDB) に保存する。
 
 親Issue：[要件と設計方針](https://github.com/suzukihinata-dev/tenote/issues/1)・[文書の作成と編集](https://github.com/suzukihinata-dev/tenote/issues/2)・[入力の特徴の表示](https://github.com/suzukihinata-dev/tenote/issues/3)・[文書の保存と管理](https://github.com/suzukihinata-dev/tenote/issues/4)・[操作性とデータ保護](https://github.com/suzukihinata-dev/tenote/issues/5)・[動作と性能の検証](https://github.com/suzukihinata-dev/tenote/issues/6)。各タスクは対応するサブIssueへリンクしている。
 
@@ -59,6 +59,7 @@
 - [ ] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
   - 完了条件：R1-011 で決めたアクセス制御・保護・説明を実装し、確認結果を記録する。
   - 状況：暫定の端末内保存について、同一ブラウザの別アカウントからも閲覧・変更できること、ログアウトでは削除されないこと、テキスト書き出しでは入力属性を復元できないことを画面に明記。サーバー保存への切替時に送信・アカウント保存とテキスト書き出しの限界、ユーザー名・パスワードを忘れた場合の復旧機能がないことを説明する表示を追加。保持案の承認と公開環境での保護は未確認。アカウント削除・認証情報の復旧機能と方針は未実装・未決定。
+  - 認証 URL が未設定の通常起動では、ログイン不要で端末内の文書一覧へ進めるよう変更。同じブラウザーを使える人が文書を閲覧できることと、ブラウザーデータ削除で文書を失うことを画面に表示。実際の画面確認は未実施。
   - 認証の送信元別・ユーザー名別の試行制限を PostgreSQL の原子的な更新で実装。ローカル PostgreSQL の2接続で同時試行・期限更新を確認し、HTTPS ブラウザ試験にも接続。期限切れ記録の定期削除も追加し、期限付き Neon ブランチで統合確認した。送信元の Vercel 実行基盤での検証、制限値の決定、本番環境での検証は未完了。
 
 ### 検証
