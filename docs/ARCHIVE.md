@@ -34,7 +34,9 @@
 - [x] R1-038 日本語変換中の色プレビューを表示する @suzukihinata-dev ([#89](https://github.com/suzukihinata-dev/tenote/issues/89))
   - IME の変換中に本文の表示層が古い文書のままで仮文字列を描画していなかった問題を修正。確定前の文書を変えず仮文字列を表示する処理を追加。速度色の表示は R1-039 で対応。
 - [x] R1-039 日本語変換の入力速度を色分けする @suzukihinata-dev ([#92](https://github.com/suzukihinata-dev/tenote/issues/92))
-  - 変換中に観測した信頼できるローマ字キー間隔の中央値を、変換プレビューと確定範囲へ同じ速度色として反映。候補選択・確定キーは計測から除外。単体133件・ブラウザ20件の自動テストと、Google 日本語入力で「きょう」→「今日」の実入力を確認。プレビューと確定後はともに青 (RGB 29, 78, 216)。速度区分は変換範囲単位の推定で、文字ごとの時間を表さない ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #93](https://github.com/suzukihinata-dev/tenote/pull/93)、[PR #94](https://github.com/suzukihinata-dev/tenote/pull/94))。
+  - 変換中に観測した信頼できる文字キー間隔の中央値を、変換プレビューと確定範囲へ同じ速度色として反映。候補選択・確定キーは計測から除外。単体133件・ブラウザ20件の自動テストと、Google 日本語入力で「きょう」→「今日」の実入力を確認。プレビューと確定後はともに青 (RGB 29, 78, 216)。かな入力方式で使われる1字のかなキー対応は R1-040 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #93](https://github.com/suzukihinata-dev/tenote/pull/93)、[PR #94](https://github.com/suzukihinata-dev/tenote/pull/94))。
+- [x] R1-040 かな入力のキー間隔も日本語変換の速度色に反映する @suzukihinata-dev ([#95](https://github.com/suzukihinata-dev/tenote/issues/95))
+  - 英字以外の1字キーも測定し、数字による候補選択を測定から除外。かな入力キー `か`・`な` を約258 ms間隔で実入力し、変換中・確定後とも普通の速度色 (緑) を確認。単体134件、ブラウザ20件、ビルド成功 ([対応環境での確認](ENVIRONMENT-VERIFICATION.md)、[PR #95](https://github.com/suzukihinata-dev/tenote/pull/95))。
 - [x] R1-024 本文と入力属性の保存・復元を実装する @suzukihinata-dev ([#26](https://github.com/suzukihinata-dev/tenote/issues/26))
   - アプリ本体に文書管理と編集画面を接続した。保存して再読み込みし、一覧から開くと本文と各範囲の表示が復元されることをブラウザで確認。保存先は利用者の決定による暫定のブラウザ内保存 (IndexedDB) で、Neon 保存・アカウントごとの分離・端末間の同期は未実装。
 - [x] R1-025 保存済み文書の一覧と再編集を実装する @suzukihinata-dev ([#27](https://github.com/suzukihinata-dev/tenote/issues/27))

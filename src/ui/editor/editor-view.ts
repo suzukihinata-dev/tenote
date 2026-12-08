@@ -4,7 +4,7 @@ import { getConfirmedReplacement, type ConfirmedReplacement } from "./observed-e
 import { getAttributeSegments } from "./attribute-view.ts";
 import { findAttributeCategory } from "./attribute-style.ts";
 import { createTextExportButton } from "./text-export.ts";
-import { createCompositionSpeedTracker } from "../../core/input-speed.ts";
+import { createCompositionSpeedTracker, isCompositionCharacterKey } from "../../core/input-speed.ts";
 
 export interface EditorObservation {
   before: string;
@@ -93,8 +93,9 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     const time = now();
-    const printableRomanKey = event.isTrusted && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && /^[a-z]$/i.test(event.key);
-    if (printableRomanKey) {
+    const printableCompositionKey = event.isTrusted && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      isCompositionCharacterKey(event.key);
+    if (printableCompositionKey) {
       if (compositionBase) compositionSpeed = compositionSpeedTracker.record(time);
       else lastPrintableKeyTime = time;
     }
