@@ -15,6 +15,10 @@ body { margin: 0; }
 .app-header h1::after { content: "."; color: #bd714f; }
 .app-description { margin: 1.1rem 0 .2rem; font-size: clamp(1.1rem, 2.5vw, 1.4rem); font-weight: 700; }
 .app-intro { margin: 0; color: #53665c; }
+.app-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; }
+.app-nav button { background: transparent; border-color: transparent; font-weight: 650; }
+.app-nav button[aria-current="page"] { background: #345f4b; border-color: #345f4b; color: white; }
+.app-nav button[aria-current="page"]:hover { background: #244938; }
 .account-panel, .documents-panel { margin-top: 1.5rem; padding: 1.5rem 1.75rem; border: 1px solid #dce4db; border-radius: 1rem; background: #fffefa; }
 .account-panel { background: #e8eee6; }
 h2, h3 { line-height: 1.35; }

@@ -43,7 +43,7 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     strictEqual(await field.inputValue(), "aa今日bb");
     await settled(`entry.value === "aa今日bb" && entry.ranges.length === 5`);
     // このページには記録の一覧もあるため、アプリ本体の範囲の表示だけを読む。
-    const shown = await page.locator("[data-documents] ol > li").allTextContents();
+    const shown = await page.locator("[data-attributes] ol > li").allTextContents();
     // 確定した文字は日本語変換、その前後に直接入力した文字は直接入力として、区別して表示される。
     deepStrictEqual(shown.map(text => text.slice(text.lastIndexOf("：") + 1)), ["a", "a", "今日", "b", "b"]);
     const labels = shown.map(text => text.slice(0, text.lastIndexOf("：") + 1));

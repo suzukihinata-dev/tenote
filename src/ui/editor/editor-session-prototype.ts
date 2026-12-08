@@ -8,6 +8,8 @@ import { createEditorView } from "./editor-view.ts";
 
 export interface EditorSessionOptions {
   now?: () => number;
+  /** 入力の特徴を別の画面に表示する場合の表示先。 */
+  attributeRoot?: HTMLElement;
   /** 呼び出し側が用意した保存操作など。本文と入力欄の操作の直後に置く。 */
   controls?: HTMLElement;
   /** 編集内容を反映できなくなったときに呼ぶ。呼び出し側は保存を禁じる。 */
@@ -47,7 +49,7 @@ export function mountEditorSessionPrototype(
   titleLabel.append(titleField);
   const error = dom.createElement("p");
   error.setAttribute("role", "status");
-  const display = dom.createElement("div");
+  const display = options.attributeRoot ?? dom.createElement("div");
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
   const view = createEditorView(props(), { now, onObservedEdit(observation) {
     if (!alive || !session) return;
@@ -87,7 +89,7 @@ export function mountEditorSessionPrototype(
   // タイトルは本文の上に、呼び出し側が用意した保存操作は本文と入力欄の操作の下に置き、同じ枠にまとめる。
   view.element.prepend(titleLabel);
   if (options.controls) view.element.append(options.controls);
-  root.replaceChildren(view.element, error, display);
+  root.replaceChildren(...(options.attributeRoot ? [view.element, error] : [view.element, error, display]));
 
   function render(): void {
     const current = state.document;
@@ -215,6 +217,7 @@ export function mountEditorSessionPrototype(
       input.removeEventListener("compositionstart", onCompositionStart, true);
       input.removeEventListener("compositionend", onCompositionEnd, true);
       view.destroy();
+      display.replaceChildren();
       root.replaceChildren();
     },
   };
