@@ -1,4 +1,4 @@
--- レビュー用候補。未適用。認証との所有者紐付け、権限、共有、運用を確認するまで実 DB に適用しない。
+-- 初期版スキーマは 2026-12-08 に本番適用済み。新規環境では認証表の後に適用し、変更はマイグレーションとしてレビューする。
 CREATE TABLE tenote_documents (
   id text PRIMARY KEY,
   owner_id text NOT NULL,

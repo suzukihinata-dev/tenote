@@ -45,7 +45,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | nul
   finally { reader.releaseLock(); }
 }
 
-/** 認証・保存 HTTP 処理。分離 Neon ブランチで統合確認済み。公開環境は未確認。 */
+/** 認証・保存 HTTP 処理。分離 Neon ブランチと Vercel 本番 API で主要操作を確認済み。 */
 export function createDocumentHttpHandler(deps: DocumentHttpDependencies): (request: Request) => Promise<Response> {
   const origin = new URL(deps.origin);
   if (origin.protocol !== "https:" || origin.origin !== deps.origin || origin.username || origin.password) throw new Error("設定が不正です");

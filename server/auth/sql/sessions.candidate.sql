@@ -1,4 +1,4 @@
--- 設計候補。未適用。認証・運用・権限設計の確認前に本番へ適用しない。
+-- 初期版スキーマは 2026-12-08 に本番適用済み。新規環境では依存順に適用し、変更はマイグレーションとしてレビューする。
 -- 先に credentials.candidate.sql の tenote_credentials が必要。
 CREATE TABLE tenote_sessions (
   token_hash text COLLATE "C" PRIMARY KEY CHECK (token_hash ~ '^[0-9a-f]{64}$'),
