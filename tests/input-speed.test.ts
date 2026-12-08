@@ -38,22 +38,26 @@ test("日本語変換では英字とかなの1字キーを測り、空白や候�
   assert.equal(isCompositionCharacterKey("ArrowDown"), false);
 });
 
-test("確定間隔を文字キー数で割り、最初・中断・取消・欠測を不明にする", () => {
+test("各変換内の平均間隔を使い、1キー・中断・取消・欠測を不明にする", () => {
   const tracker = createCompositionSpeedTracker();
   tracker.start(100);
   tracker.record(200);
-  assert.equal(tracker.commit(300), "unknown");
-  tracker.start(400); tracker.record(500); tracker.record(600); tracker.record(700);
-  assert.equal(tracker.commit(1100), "medium");
+  assert.equal(tracker.commit(300), "fast");
+  tracker.start(400); tracker.record(600); tracker.record(800); tracker.record(1000);
+  assert.equal(tracker.commit(9000), "medium");
   tracker.start(1200); tracker.record(1300);
   assert.equal(tracker.commit(1400), "fast");
-  tracker.start(6500);
+  tracker.start(1500); tracker.record(6500);
   assert.equal(tracker.commit(6600), "unknown");
   tracker.start();
   assert.equal(tracker.commit(6700), "unknown");
   tracker.start(6800); tracker.cancel();
   tracker.start(6900);
   assert.equal(tracker.commit(7000), "unknown");
+  tracker.start(7100); tracker.record(7200); tracker.unavailable();
+  assert.equal(tracker.commit(7300), "unknown");
+  tracker.start(8000); tracker.record(8600);
+  assert.equal(tracker.commit(9000), "slow");
 });
 
 test("次の変換を開始したキーを前の確定から移せる", () => {
@@ -61,7 +65,7 @@ test("次の変換を開始したキーを前の確定から移せる", () => {
   tracker.start(100); tracker.commit(200);
   tracker.start(300); tracker.record(400); tracker.record(999);
   tracker.removeLast();
-  assert.equal(tracker.commit(1000), "medium");
+  assert.equal(tracker.commit(1000), "fast");
   tracker.start(999); tracker.record(1200);
   assert.equal(tracker.commit(1400), "medium");
 });
