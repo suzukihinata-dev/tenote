@@ -20,7 +20,6 @@
 
 ## タスク
 
-- [ ] R1-041 日本語変換の確定間隔と文字キー数による色分けを実装する @suzukihinata-dev ([#99](https://github.com/suzukihinata-dev/tenote/issues/99))
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。
 

@@ -16,7 +16,7 @@ export interface AttributeCategoryDefinition {
 
 const { fastUpper, mediumUpper, pause } = SPEED_INTERVAL_MS;
 const direct = "キーボードから1文字ずつ直接入力した文字で、前の直接入力から";
-const ime = "日本語変換で確定した範囲。変換中に観測した文字キー間隔の中央値から分類";
+const ime = "日本語変換で確定した範囲。前の変換確定から今回の確定までの時間を今回観測した文字キー数で割った値";
 
 // 暫定の配色。判定の境界値とは独立して変更できる。区分の並びは凡例の順序でもある。
 export const attributeCategories: readonly AttributeCategoryDefinition[] = [
@@ -28,7 +28,7 @@ export const attributeCategories: readonly AttributeCategoryDefinition[] = [
   { category: "ime-fast", label: "日本語変換・速度：速い", color: "#1d4ed8", description: `${ime}が ${fastUpper} ms 未満` },
   { category: "ime-medium", label: "日本語変換・速度：普通", color: "#166534", description: `${ime}が ${fastUpper} ms 以上 ${mediumUpper} ms 未満` },
   { category: "ime-slow", label: "日本語変換・速度：遅い", color: "#92400e", description: `${ime}が ${mediumUpper} ms 以上 ${pause} ms 未満` },
-  { category: "ime-unknown", label: "日本語変換・速度：不明", color: "#4b5563", description: `文字キー間隔を測れなかった日本語変換。最初のキー、${pause} ms 以上の中断、取得できないキー入力など` },
+  { category: "ime-unknown", label: "日本語変換・速度：不明", color: "#4b5563", description: `最初の変換、${pause} ms 以上の中断、文字キー数を取得できない場合、貼り付け・削除などの操作直後の変換` },
   { category: "pasted", label: "貼り付け・速度：不明", color: "#4b5563", description: "貼り付けで入力した文字。貼り付けは速度を測らない" },
   { category: "source-unknown", label: "入力元不明・速度：不明", color: "#4b5563",
     description: "どう入力されたか特定できなかった文字や入力属性のない文字。入力元や速度を推測しない" },
@@ -52,4 +52,5 @@ export function findAttributeCategory(kind: InputKind, speed: SpeedBand): Attrib
 export const attributeLimits: readonly string[] = [
   "表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。",
   "人が書いたか、AI が生成したかを判定するものではありません。",
+  "以前に保存した日本語変換の色は、当時の計算方法による場合があります。",
 ];

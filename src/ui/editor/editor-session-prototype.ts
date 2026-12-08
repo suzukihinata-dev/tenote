@@ -1,5 +1,5 @@
 import type { EditorState, EditorViewProps } from "../../contracts/editor.ts";
-import type { SpeedBand, TenoteDocument } from "../../contracts/document.ts";
+import type { TenoteDocument } from "../../contracts/document.ts";
 import { EditOperationSession } from "../../core/edit-operation-session.ts";
 import { CompositionTransaction } from "../../core/composition-transaction.ts";
 import { createInputSpeedTracker } from "../../core/input-speed.ts";
@@ -30,7 +30,7 @@ export function mountEditorSessionPrototype(
   let composition: CompositionTransaction | null = null;
   let compositionTimer: ReturnType<typeof setTimeout> | null = null;
   let compositionCommittedText = "";
-  let compositionSpeed: SpeedBand = "unknown";
+  let compositionCommitTime = 0;
   const speed = createInputSpeedTracker();
   const now = options.now ?? (() => performance.now());
   const dom = root.ownerDocument;
@@ -53,11 +53,11 @@ export function mountEditorSessionPrototype(
     if (!alive || !session) return;
     if (recovery) return;
     if (composition) {
-      if (observation.compositionSpeed) compositionSpeed = observation.compositionSpeed;
       return;
     }
     if (!observation.edit && observation.before === observation.after) return;
     try {
+      view.resetCompositionSpeed();
       const direct = Boolean(observation.directKey && observation.edit);
       const band = direct ? speed.recordDirectInput(now()) : (speed.reset(), "unknown" as const);
       const edit = observation.edit ? { ...observation.edit, kind: direct ? "typed" as const : observation.edit.kind, speed: band } : null;
@@ -106,6 +106,7 @@ export function mountEditorSessionPrototype(
   function history(redo: boolean): void {
     if (!alive || !session || recovery || composition) return;
     speed.reset();
+    view.resetCompositionSpeed();
     const original = state;
     try {
       const next = redo ? session.redo() : session.undo();
@@ -129,25 +130,25 @@ export function mountEditorSessionPrototype(
       if (compositionTimer !== null) {
         clearTimeout(compositionTimer);
         compositionTimer = null;
+        view.prepareNextComposition(compositionCommitTime);
         finishComposition();
       }
       const before = session.snapshot().text;
       if (input.value !== before) throw new Error("入力欄と編集中の文書が一致しません");
       composition = new CompositionTransaction(before, input.selectionStart, input.selectionEnd);
       compositionCommittedText = "";
-      compositionSpeed = "unknown";
     } catch { enterRecovery(); }
   };
   function finishComposition(): void {
     const pending = composition;
-    const speedBand = compositionSpeed;
     composition = null;
     compositionTimer = null;
-    compositionSpeed = "unknown";
     if (!alive || recovery || !session || !pending) return;
     try {
-      const edit = pending.finish(input.value, compositionCommittedText, speedBand);
+      const edit = pending.finish(input.value, compositionCommittedText);
+      const speedBand = view.finishCompositionSpeed(compositionCommitTime, Boolean(edit && edit.text));
       if (!edit) { render(); return; }
+      edit.speed = speedBand;
       const next = session.apply(pending.before, input.value, edit);
       state = { ...state, document: next, isDirty: true };
       error.textContent = "";
@@ -158,6 +159,7 @@ export function mountEditorSessionPrototype(
   const onCompositionEnd = (event: CompositionEvent): void => {
     if (!composition || recovery) return;
     compositionCommittedText = event.data;
+    compositionCommitTime = now();
     // compositionend の後に同じ確定文字の input が届く環境もある。
     compositionTimer = setTimeout(finishComposition, 0);
   };
@@ -198,6 +200,7 @@ export function mountEditorSessionPrototype(
         JSON.stringify(current.spans) !== JSON.stringify(doc.spans)) {
         session = new EditOperationSession(doc);
         speed.reset();
+        view.resetCompositionSpeed();
       } else if (current.title !== doc.title) session?.rename(doc.title);
       state = next;
       render();

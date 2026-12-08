@@ -47,6 +47,7 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
     deepStrictEqual(await limits.locator("li").allTextContents(), [
       "表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。",
       "人が書いたか、AI が生成したかを判定するものではありません。",
+      "以前に保存した日本語変換の色は、当時の計算方法による場合があります。",
     ]);
     strictEqual(await legend.isVisible(), true);
     const guide = await entries();
@@ -95,7 +96,7 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
       const matching = forced.filter((item) => item.label === `${entry.label}：`);
       strictEqual(matching.length, 1);
     }
-    strictEqual(await limits.locator("li").count(), 2);
+    strictEqual(await limits.locator("li").count(), 3);
   } finally {
     if (browser) await browser.close();
     await server.close();
