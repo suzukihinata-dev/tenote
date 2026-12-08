@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-045 main マージ後の手動本番反映手順を記録する @suzukihinata-dev ([#110](https://github.com/suzukihinata-dev/tenote/issues/110))
+  - AGENTS.md と CLAUDE.md に手動デプロイ手順を記載。main の fe587fd を Vercel 側のソースビルドで本番反映し、公開された画面の切り替えコードと認証セッション API の HTTP 200 を確認。実際のログイン・保存操作と画面の目視確認は未実施。
+
 - [x] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
   - 文書、入力の特徴、アカウント・保存方法、共有、削除済み文書を切り替える。編集中の内容保持、キーボード操作、狭い画面の横幅、模擬サービスでの共有と復元をブラウザー自動テストで確認。実機での表示確認は未実施。
 
