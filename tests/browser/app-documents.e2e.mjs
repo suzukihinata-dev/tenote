@@ -26,6 +26,8 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
 
     await mount({ controlledClock: true });
     await page.getByText(/保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます/).waitFor();
+    await page.getByText(/別のアカウントでログインしても保存された文書を読んだり変更したりできます/).waitFor();
+    await page.getByText(/入力の色や属性は復元できません/).waitFor();
 
     // 入力属性を持つ文書を作る。速度は注入した時計で決める。
     await page.getByRole("button", { name: "新しい文書" }).click();

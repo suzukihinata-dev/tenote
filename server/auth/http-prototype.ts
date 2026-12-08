@@ -11,9 +11,11 @@ interface SessionService {
   authenticate(token: unknown): Promise<SessionUser | null>;
   revoke(token: unknown): Promise<void>;
 }
+export type AuthRateLimitAction = "csrf" | "register" | "login" | "session" | "logout" | "share";
 /** 運用時は信頼できる送信元と入力に基づき、複数インスタンスをまたいで制限すること。 */
 export interface AuthRateLimiter {
-  allow(request: Request, action: "csrf" | "register" | "login" | "session" | "logout"): Promise<boolean>;
+  allow(request: Request, action: AuthRateLimitAction): Promise<boolean>;
+  allowCredentials(request: Request, action: "register" | "login", username: string): Promise<boolean>;
 }
 export interface AuthHttpDependencies {
   credentials: CredentialService;
@@ -24,7 +26,7 @@ export interface AuthHttpDependencies {
   sessionTtlMs: number;
 }
 
-const sessionName = "__Host-tenote-session";
+export const sessionName = "__Host-tenote-session";
 const csrfName = "__Host-tenote-csrf";
 const cookieAttrs = "; Path=/; Secure; HttpOnly; SameSite=Strict";
 const maxBodyBytes = 4096;
@@ -37,7 +39,7 @@ function makeResponse(status: number, value: object | null, cookie?: string): Re
   return new Response(value === null ? null : JSON.stringify(value), { status, headers });
 }
 
-function getCookie(request: Request, name: string): string | null {
+export function getCookie(request: Request, name: string): string | null {
   const header = request.headers.get("cookie") ?? "";
   if (header.length > 8192) return null;
   const matches: string[] = [];
@@ -55,7 +57,7 @@ function validToken(value: string | null): value is string {
   return decoded.length === 32 && decoded.toString("base64url") === value;
 }
 
-function hasValidCsrf(request: Request): boolean {
+export function hasValidCsrf(request: Request): boolean {
   const cookie = getCookie(request, csrfName);
   const header = request.headers.get("x-csrf-token");
   if (!validToken(cookie) || !validToken(header)) return false;
@@ -87,7 +89,7 @@ async function parseBody(request: Request): Promise<{ username: string; password
   finally { reader.releaseLock(); }
 }
 
-/** 未公開の試作。実 DB・レート制限・本番環境での動作確認は行っていない。 */
+/** 認証 HTTP 処理。分離した Neon ブランチで結合確認済み。公開 Vercel 環境は未確認。 */
 export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Request) => Promise<Response> {
   const origin = new URL(deps.origin);
   if (origin.protocol !== "https:" || origin.origin !== deps.origin || origin.username || origin.password ||
@@ -130,6 +132,8 @@ export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Req
       }
       const body = await parseBody(request);
       if (!body) return makeResponse(400, { error: "入力を確認してください" });
+      if (typeof deps.rateLimiter.allowCredentials !== "function") return makeResponse(503, { error: "現在利用できません" });
+      if (await deps.rateLimiter.allowCredentials(request, route.action, body.username) !== true) return makeResponse(429, { error: "しばらく待ってから再試行してください" });
       if (route.action === "register") {
         // 成功・既存ユーザー・入力不正で異なる応答を返すと、ID の存在が漏れる。
         // 受付を示すだけで登録成功を保証しない。利用者はログインで確認する。

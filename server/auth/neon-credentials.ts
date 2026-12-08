@@ -5,10 +5,7 @@ import type { CredentialRecord, CredentialRepository } from "./credentials.ts";
 type Row = Record<string, unknown>;
 export type CredentialQuery = (sql: string, parameters: string[]) => PromiseLike<Row[]>;
 
-/**
- * パラメータ付き SQL のみを実行する認証情報リポジトリの試作。
- * 一意性は DB の username 制約に依存する。セッションや認可は扱わない。
- */
+/** パラメータ付き SQL を使う PostgreSQL 認証情報保存先。ユーザー名の一意性は DB 制約が担う。 */
 export function createPostgresCredentialRepository(query: CredentialQuery): CredentialRepository {
   return {
     async findByUsername(username): Promise<CredentialRecord | null> {

@@ -15,6 +15,8 @@ export interface TenoteDocument {
   text: string;
   spans: TextSpan[];
   updatedAt: string;
+  /** 保存先が競合検出に使う版。本文や入力属性ではなく、保存先間で共有しない。 */
+  storageVersion?: string;
 }
 
 export type RepositoryError = "not_found" | "unavailable" | "invalid_data";

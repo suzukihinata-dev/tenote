@@ -8,6 +8,8 @@
 
 `TenoteDocument` は `id`、`title`、`text`、`spans`、`updatedAt` を持つ。`updatedAt` は UTC の ISO 8601 文字列。`TextSpan` は `{ start, end, kind, speed }`。範囲は JavaScript の文字列と同じ UTF-16 コード単位で開始を含み終了を含まない。絵文字等は複数単位になり得る。範囲は `0 <= start < end <= text.length` を満たし、重ならないものとする。属性のない範囲は不明として扱う。`kind` は `typed | pasted | unknown`、`speed` は `slow | medium | fast | unknown`。貼り付けや測定不能の場合の速度は `unknown` とする。境界値・色は共同担当者の [入力速度の暫定案](INPUT_SPEED_DRAFT.md) に合わせる。日本語入力の判定は未決定。各操作時の範囲更新は、編集画面が `EditOperationSession.apply` を通じて呼ぶ。
 
+試作中の HTTP 保存先は、競合検出のため文書に任意項目 `storageVersion` を付ける。取得または保存時点のサーバー側の版を示す文字列であり、本文や入力属性ではない。文書を複製するときは保持し、HTTP の保存本文や書き出しには含めない。新規作成時は基準に使わず、更新・削除時は開いた時点の基準の版を送る。版を確認できない場合は更新しない。
+
 ## 関数と結果
 
 `DocumentRepository` は以下の非同期操作を提供する。`Result<T>` は成功時 `{ ok: true, value: T }`、失敗時 `{ ok: false, error: 'not_found' | 'unavailable' | 'invalid_data' }`。`unavailable` は保存先にアクセスできない場合、`invalid_data` は保存内容が契約に違反する場合を想定する。操作が失敗した場合、画面は成功と表示しない。

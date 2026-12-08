@@ -5,3 +5,4 @@ CREATE TABLE tenote_sessions (
   user_id uuid NOT NULL REFERENCES tenote_credentials(id),
   expires_at_ms bigint NOT NULL CHECK (expires_at_ms >= 0)
 );
+CREATE INDEX tenote_sessions_expires_at_idx ON tenote_sessions (expires_at_ms);

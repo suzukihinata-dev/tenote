@@ -27,7 +27,7 @@ function setup() {
     },
   };
   const deps: AuthHttpDependencies = { origin, sessionTtlMs: 100, credentials, sessions,
-    rateLimiter: { async allow() { return true; } } };
+    rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } } };
   return { deps, calls, advance(time: number) { now = time; } };
 }
 
@@ -122,13 +122,13 @@ test("レート制限が未設定・障害・拒否のとき認証を実行し�
   const state = setup();
   const absent = createAuthHttpHandler({ ...state.deps, rateLimiter: undefined });
   assert.equal((await absent(req("/auth/csrf"))).status, 503);
-  const failed = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { throw new Error("secret"); } } });
+  const failed = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { throw new Error("secret"); }, async allowCredentials() { return true; } } });
   const failedResponse = await failed(req("/auth/csrf"));
   assert.equal(failedResponse.status, 503);
   assert.doesNotMatch(await failedResponse.text(), /secret/);
-  const denied = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { return false; } } });
+  const denied = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { return false; }, async allowCredentials() { return true; } } });
   assert.equal((await denied(req("/auth/csrf"))).status, 429);
-  const malformed = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { return undefined as unknown as boolean; } } });
+  const malformed = createAuthHttpHandler({ ...state.deps, rateLimiter: { async allow() { return undefined as unknown as boolean; }, async allowCredentials() { return true; } } });
   assert.equal((await malformed(req("/auth/csrf"))).status, 429);
   assert.deepEqual(state.calls, []);
 });
@@ -153,4 +153,19 @@ test("メソッド・本文・認証失敗・保存先障害を検証し秘密�
   assert.doesNotMatch(await error.text(), /SECRET|PASSWORD/);
   assert.equal(error.headers.get("set-cookie"), null);
   assert.equal(error.headers.get("cache-control"), "no-store");
+});
+
+test("ユーザー名ごとの制限を確認し、拒否・障害時は認証処理を実行しない", async () => {
+  const state = setup();
+  let username = "";
+  state.deps.rateLimiter = { async allow() { return true; }, async allowCredentials(_request, action, value) { assert.equal(action, "login"); username = value; return false; } };
+  const denied = createAuthHttpHandler(state.deps);
+  const c = await csrf(denied);
+  assert.equal((await denied(req("/auth/login", "POST", postHeaders(c), loginBody))).status, 429);
+  assert.equal(username, "user");
+  assert.deepEqual(state.calls, []);
+  state.deps.rateLimiter = { async allow() { return true; }, async allowCredentials() { throw new Error("unavailable"); } };
+  const failed = createAuthHttpHandler(state.deps);
+  assert.equal((await failed(req("/auth/login", "POST", postHeaders(c), loginBody))).status, 503);
+  assert.deepEqual(state.calls, []);
 });

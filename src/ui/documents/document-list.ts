@@ -6,11 +6,13 @@ export interface DocumentListActions {
   onOpen(id: string): void;
   onDelete(expected: TenoteDocument): Promise<CheckedDeleteResult>;
   onRefresh(): void;
+  onShare?(document: TenoteDocument): void;
 }
 
 export interface DocumentListOptions {
   /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
   headingLevel?: "h2" | "h3";
+  recoveryAvailable?: boolean;
 }
 
 /** 端末の時計と設定で表示する。並び順の判定には使わない。 */
@@ -98,9 +100,14 @@ export class DocumentList {
         updated.dateTime = document.updatedAt;
         updated.textContent = formatTimestamp(document.updatedAt);
         item.append(updated);
+        if (this.actions.onShare) {
+          const share = this.button("共有", () => this.actions.onShare?.(structuredClone(document)));
+          share.setAttribute("aria-label", `「${name}」を共有`);
+          item.append(share);
+        }
         if (this.confirmingId === document.id) {
           const question = doc.createElement("p");
-          question.textContent = `「${name}」を削除しますか？ 削除後は復元できません。`;
+          question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
           item.append(question);
           const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
           confirm.dataset.confirmDelete = "";
