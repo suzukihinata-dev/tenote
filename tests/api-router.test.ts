@@ -23,7 +23,8 @@ test("document and share API requests use the source rate limit", async () => {
   const managementWrite = await router(new Request("https://tenote.test/api/shares", { method: "POST" }));
   const documentsRead = await router(new Request("https://tenote.test/api/documents"));
   const documentsWrite = await router(new Request("https://tenote.test/api/documents", { method: "POST" }));
+  const accountDelete = await router(new Request("https://tenote.test/api/auth-delete-account", { method: "POST", headers: { origin: "https://tenote.test" } }));
 
-  assert.deepEqual([publicRead.status, managementRead.status, managementWrite.status, documentsRead.status, documentsWrite.status], [429, 429, 429, 429, 429]);
-  assert.equal(limited.length, 5);
+  assert.deepEqual([publicRead.status, managementRead.status, managementWrite.status, documentsRead.status, documentsWrite.status, accountDelete.status], [429, 429, 429, 429, 429, 429]);
+  assert.equal(limited.length, 6);
 });

@@ -11,7 +11,7 @@ interface SessionService {
   authenticate(token: unknown): Promise<SessionUser | null>;
   revoke(token: unknown): Promise<void>;
 }
-export type AuthRateLimitAction = "csrf" | "register" | "login" | "session" | "logout" | "documents" | "share";
+export type AuthRateLimitAction = "csrf" | "register" | "login" | "session" | "logout" | "delete-account" | "documents" | "share";
 /** 運用時は信頼できる送信元と入力に基づき、複数インスタンスをまたいで制限すること。 */
 export interface AuthRateLimiter {
   allow(request: Request, action: AuthRateLimitAction): Promise<boolean>;
@@ -22,6 +22,8 @@ export interface AuthHttpDependencies {
   sessions: SessionService;
   /** 未設定や障害時は fail closed。テストでは明示的に代用品を注入する。 */
   rateLimiter?: AuthRateLimiter;
+  /** 認証情報を削除し、DB の外部キー制約で文書・共有・全セッションも消す。 */
+  deleteAccount?: (userId: string) => Promise<boolean>;
   origin: string;
   sessionTtlMs: number;
 }
@@ -96,12 +98,13 @@ export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Req
       !Number.isSafeInteger(deps.sessionTtlMs) || deps.sessionTtlMs <= 0) {
     throw new Error("認証ハンドラーの設定が不正です");
   }
-  const routes = new Map<string, { method: "GET" | "POST"; action: "csrf" | "register" | "login" | "session" | "logout" }>([
+  const routes = new Map<string, { method: "GET" | "POST"; action: "csrf" | "register" | "login" | "session" | "logout" | "delete-account" }>([
     ["/auth/csrf", { method: "GET", action: "csrf" }],
     ["/auth/register", { method: "POST", action: "register" }],
     ["/auth/login", { method: "POST", action: "login" }],
     ["/auth/session", { method: "GET", action: "session" }],
     ["/auth/logout", { method: "POST", action: "logout" }],
+    ["/auth/delete-account", { method: "POST", action: "delete-account" }],
   ]);
   return async (request) => {
     const route = routes.get(new URL(request.url).pathname);
@@ -132,8 +135,19 @@ export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Req
       }
       const body = await parseBody(request);
       if (!body) return makeResponse(400, { error: "入力を確認してください" });
-      if (typeof deps.rateLimiter.allowCredentials !== "function") return makeResponse(503, { error: "現在利用できません" });
-      if (await deps.rateLimiter.allowCredentials(request, route.action, body.username) !== true) return makeResponse(429, { error: "しばらく待ってから再試行してください" });
+      if (route.action === "delete-account") {
+        if (!deps.deleteAccount) return makeResponse(503, { error: "現在利用できません" });
+        const session = await deps.sessions.authenticate(getCookie(request, sessionName));
+        if (!session) return makeResponse(401, { error: "ログインし直してください" });
+        const user = await deps.credentials.authenticate(body.username, body.password);
+        if (!user || user.id !== session.userId) return makeResponse(401, { error: "本人確認ができませんでした" });
+        if (await deps.deleteAccount(session.userId) !== true) throw new Error("account deletion failed");
+        return makeResponse(200, { ok: true }, `${sessionName}=; Max-Age=0${cookieAttrs}`);
+      }
+      if (route.action === "register" || route.action === "login") {
+        if (typeof deps.rateLimiter.allowCredentials !== "function") return makeResponse(503, { error: "現在利用できません" });
+        if (await deps.rateLimiter.allowCredentials(request, route.action, body.username) !== true) return makeResponse(429, { error: "しばらく待ってから再試行してください" });
+      }
       if (route.action === "register") {
         // 成功・既存ユーザー・入力不正で異なる応答を返すと、ID の存在が漏れる。
         // 受付を示すだけで登録成功を保証しない。利用者はログインで確認する。

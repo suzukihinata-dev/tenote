@@ -1,7 +1,7 @@
 -- 初期版スキーマは 2026-12-08 に本番適用済み。新規環境では認証表の後に適用し、変更はマイグレーションとしてレビューする。
 CREATE TABLE tenote_documents (
   id text PRIMARY KEY,
-  owner_id text NOT NULL,
+  owner_id text NOT NULL REFERENCES tenote_credentials(id_text) ON DELETE CASCADE,
   title text NOT NULL,
   text_body text NOT NULL,
   spans jsonb NOT NULL CHECK (jsonb_typeof(spans) = 'array'),
