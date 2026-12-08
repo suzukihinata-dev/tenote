@@ -1,4 +1,4 @@
--- 設計候補。未適用。認証・運用・権限設計の確認前に本番へ適用しない。
+-- 初期版スキーマは 2026-12-08 に本番適用済み。新規環境では依存順に適用し、変更はマイグレーションとしてレビューする。
 -- アプリ側の server/auth/credentials.ts と照合し、変更時は互換性を検証する。
 CREATE TABLE tenote_credentials (
   id uuid PRIMARY KEY,

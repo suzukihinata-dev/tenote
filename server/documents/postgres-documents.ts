@@ -32,9 +32,9 @@ function one(rows: Row[], id: string, expectedVersion?: string): VersionedDocume
 }
 
 /**
- * 候補スキーマ用のサーバー側部品。ownerId は検証済みセッションから渡す。
+ * PostgreSQL 用のサーバー側部品。初期版の本番スキーマは 2026-12-08 に適用済み。ownerId は検証済みセッションから渡す。
  * null は不存在、権限不一致、削除済み、または競合を表す。
- * DB や認証 HTTP への接続、削除済み一覧、保持期限の運用は別途必要。
+ * DB や認証 HTTP への接続、削除済み一覧、保持期限の運用は他の部品が担当する。
  */
 export function createPostgresDocumentRepository(query: DocumentQuery) {
   return {

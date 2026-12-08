@@ -1,4 +1,4 @@
--- 未適用の候補スキーマ。documents.candidate.sql を先に作成する。
+-- 初期版スキーマは 2026-12-08 に本番適用済み。新規環境では documents.candidate.sql の後に適用する。
 CREATE TABLE tenote_shares (
   id uuid PRIMARY KEY,
   owner_id text NOT NULL,
