@@ -81,7 +81,7 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
   }
 });
 
-test("変換の確定間隔を文字キー数で割り、次の確定範囲へ反映する", { timeout: 30000 }, async (t) => {
+test("初回と改行後の変換を、それぞれの打鍵間隔で色分けする", { timeout: 30000 }, async (t) => {
   if (!executablePath) throw new Error("Chrome が見つかりません");
   const cacheDir = await mkdtemp(join(tmpdir(), "tenote-ime-speed-"));
   const server = await createServer({ configFile: false, cacheDir, server: { host: "127.0.0.1", port: 0 } });
@@ -96,10 +96,11 @@ test("変換の確定間隔を文字キー数で割り、次の確定範囲へ�
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       document.body.replaceChildren(document.createElement("main"));
       window.time = 1000;
+      window.step = 100;
       window.collectImeKeys = false;
       document.addEventListener("keydown", event => {
         if (!window.collectImeKeys || !/^[a-z]$/.test(event.key)) return;
-        window.time += 100;
+        window.time += window.step;
         event.preventDefault();
       }, true);
       window.current = { id: "ime-speed", title: "", text: "", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
@@ -119,19 +120,33 @@ test("変換の確定間隔を文字キー数で割り、次の確定範囲へ�
     strictEqual(await page.locator("[data-attribute-color-layer] > span").first().evaluate(element => getComputedStyle(element).color), "rgb(75, 85, 99)");
     await field.evaluate(element => element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "きょう" })));
     await page.waitForFunction(() => window.current.text === "きょう");
-    deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "unknown" }]);
-    await field.evaluate(element => { element.setSelectionRange(3, 3); element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "fast" }]);
+    await field.press("End");
+    await field.press("Enter");
+    await page.evaluate(() => { window.step = 300; });
+    await field.evaluate(element => { element.setSelectionRange(4, 4); element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
     await page.keyboard.type("kana");
     await field.evaluate(element => {
       element.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
-      element.value = "きょうかな";
+      element.value = "きょう\nかな";
       element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
       element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "かな" }));
     });
-    await page.waitForFunction(() => window.current.text === "きょうかな");
-    deepStrictEqual(await page.evaluate(() => window.current.spans), [
-      { start: 0, end: 3, kind: "ime", speed: "unknown" }, { start: 3, end: 5, kind: "ime", speed: "fast" },
-    ]);
+    await page.waitForFunction(() => window.current.text === "きょう\nかな");
+    const spans = await page.evaluate(() => window.current.spans);
+    deepStrictEqual(spans.find(span => span.start === 4), { start: 4, end: 6, kind: "ime", speed: "medium" });
+    await page.evaluate(() => { window.step = 600; });
+    await field.evaluate(element => { element.setSelectionRange(1, 1); element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
+    await page.keyboard.type("abc");
+    await field.evaluate(element => {
+      element.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+      element.value = "きあょう\nかな";
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+      element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "あ" }));
+    });
+    await page.waitForFunction(() => window.current.text === "きあょう\nかな");
+    deepStrictEqual(await page.evaluate(() => window.current.spans.find(span => span.start === 1)),
+      { start: 1, end: 2, kind: "ime", speed: "slow" });
   } finally {
     if (browser) await browser.close();
     await server.close();

@@ -38,7 +38,7 @@ export function createInputSpeedTracker(): {
   };
 }
 
-/** 確定時刻と文字キー数を用いる。5秒以上の操作間隔があれば今回を不明にする。 */
+/** 変換内の最初と最後の文字キーから平均間隔を求める。 */
 export function createCompositionSpeedTracker(): {
   start(firstTime?: number): void;
   record(time: number): void;
@@ -48,38 +48,29 @@ export function createCompositionSpeedTracker(): {
   cancel(): void;
   reset(): void;
 } {
-  let previousCommit: number | null = null;
-  let lastActivity: number | null = null;
-  let count = 0;
-  let interrupted = false;
   let activityTimes: number[] = [];
+  let missing = false;
+  const clear = (): void => { activityTimes = []; missing = false; };
   const record = (time: number): void => {
-    if (!Number.isFinite(time) || (lastActivity !== null && (time < lastActivity || time - lastActivity >= SPEED_INTERVAL_MS.pause))) interrupted = true;
-    lastActivity = time;
     activityTimes.push(time);
-    count++;
   };
   return {
     start(firstTime): void {
-      count = 0; interrupted = false; lastActivity = previousCommit; activityTimes = [];
-      if (firstTime !== undefined) record(previousCommit !== null && firstTime < previousCommit && previousCommit - firstTime < 50 ? previousCommit : firstTime);
+      clear();
+      if (firstTime !== undefined) record(firstTime);
     },
     record,
-    unavailable(): void { interrupted = true; },
-    removeLast(): void {
-      if (count === 0) return;
-      activityTimes.pop(); count--;
-      lastActivity = activityTimes.at(-1) ?? previousCommit;
-    },
-    commit(time): SpeedBand {
-      const elapsed = previousCommit === null ? NaN : time - previousCommit;
-      const valid = Number.isFinite(time) && lastActivity !== null && time >= lastActivity && time - lastActivity < SPEED_INTERVAL_MS.pause && !interrupted && count > 0 && elapsed > 0;
-      const result = valid ? classifyInputInterval(0, elapsed / count) : "unknown";
-      previousCommit = Number.isFinite(time) ? time : null;
-      lastActivity = null; count = 0; interrupted = false;
+    unavailable(): void { missing = true; },
+    removeLast(): void { activityTimes.pop(); },
+    commit(): SpeedBand {
+      const valid = !missing && activityTimes.length >= 2 && activityTimes.every((time, i) =>
+        Number.isFinite(time) && (i === 0 || (time > activityTimes[i - 1] && time - activityTimes[i - 1] < SPEED_INTERVAL_MS.pause)));
+      const elapsed = valid ? (activityTimes[activityTimes.length - 1] - activityTimes[0]) / (activityTimes.length - 1) : NaN;
+      const result = classifyInputInterval(0, elapsed);
+      clear();
       return result;
     },
-    cancel(): void { previousCommit = null; lastActivity = null; count = 0; interrupted = false; },
-    reset(): void { previousCommit = null; lastActivity = null; count = 0; interrupted = false; },
+    cancel: clear,
+    reset: clear,
   };
 }

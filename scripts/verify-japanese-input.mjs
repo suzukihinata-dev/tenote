@@ -223,15 +223,15 @@ try {
     const committed = result.colorsAfterCommit.find(segment => segment.text === result.committed);
     assert(preview && preview.color === unknownColor,
       `変換中の文字が不明色ではありません: ${JSON.stringify(preview)}`);
-    assert(committed && committed.color === unknownColor,
-      `最初の変換が不明色ではありません: ${JSON.stringify(committed)}`);
+    assert(committed && committed.color !== unknownColor,
+      `最初の変換に速度色が付きませんでした: ${JSON.stringify(committed)}`);
     if (colorOnly) {
       await compose(readingForColorCheck);
       await press(keyCodes.return);
       await sleep(600);
       result.secondCommitted = (await value()).slice(result.committed.length);
       result.colorsAfterSecondCommit = await colorSegments();
-      const second = result.colorsAfterSecondCommit.find(segment => segment.text === result.secondCommitted);
+      const second = result.colorsAfterSecondCommit.find(segment => segment.text.endsWith(result.secondCommitted));
       assert(result.secondCommitted && second && second.color !== unknownColor,
         `2回目の変換が速度色になりませんでした: ${JSON.stringify(result.colorsAfterSecondCommit)}`);
       const keydowns = (await entries()).filter(entry => entry.seq > lastSequenceBeforeComposition &&
