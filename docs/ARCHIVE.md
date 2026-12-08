@@ -7,7 +7,7 @@
 - [x] R1-036 Neon の所有者別文書保存と競合制御を実装する @suzukihinata-dev ([#62](https://github.com/suzukihinata-dev/tenote/issues/62))
   - 本文・入力属性の保存、一覧、取得、削除、720時間以内の復元を認証画面へ接続。Neon ブランチで認証・ブラウザー・所有者分離・競合・共有を統合確認し、2026-12-08 に本番スキーマを適用、本番 API で保存・共有・復元とアカウント削除を確認。詳細は [受け入れ確認](ACCEPTANCE-CHECK.md)。アカウント削除実装は [PR #77](https://github.com/suzukihinata-dev/tenote/pull/77)・[PR #78](https://github.com/suzukihinata-dev/tenote/pull/78)。
 - [x] R1-029 決定したデータ保護と利用者への説明を実装する @suzukihinata-dev ([#31](https://github.com/suzukihinata-dev/tenote/issues/31))
-  - 端末内保存とサーバー保存の違い、送信先、共有の範囲、保存・復旧の限界を説明。本人確認付きアカウント削除を追加し、ブラウザー・Neon ブランチ・本番 API で誤パスワード拒否と関連データ消去を確認。Neon の復元履歴とバックアップ保持、削除後の消去時期の未確認事項を画面に明記 ([PR #78](https://github.com/suzukihinata-dev/tenote/pull/78)、[PR #80](https://github.com/suzukihinata-dev/tenote/pull/80))。
+  - 端末内保存とサーバー保存の違い、送信先、共有の範囲、保存・復旧の限界を説明。本人確認付きアカウント削除を追加し、ブラウザー試験・Neon ブランチ・本番 API と公開画面で誤パスワード拒否と関連データ消去を確認。Neon の復元履歴とバックアップ保持、削除後の消去時期の未確認事項を画面に明記 ([PR #78](https://github.com/suzukihinata-dev/tenote/pull/78)、[PR #80](https://github.com/suzukihinata-dev/tenote/pull/80)、[受け入れ確認](ACCEPTANCE-CHECK.md))。
 
 - [x] R1-014 開発・実行環境を準備する @suzukihinata-dev ([#16](https://github.com/suzukihinata-dev/tenote/issues/16))
   - Vite・Node の起動と確認方法を開発ガイドに記載。ビルドと自動テストを実行。実 Neon 認証は未検証。
