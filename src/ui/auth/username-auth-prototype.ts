@@ -42,7 +42,13 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   accountTitle.id = "account-delete-title";
   accountTitle.textContent = "アカウントの削除";
   const accountExplanation = doc.createElement("p");
-  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を通常の利用画面から削除します。利用者は元に戻せません。Neon の復元用変更履歴は最大6時間です。Neon の公開文書にはデータバックアップを30日保持するとあります。削除したデータがバックアップから消える時期は未確認で、運営側の復旧操作により削除前の状態が戻る可能性があります。";
+  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を通常の利用画面から削除します。利用者は元に戻せません。Neon の復元用変更履歴は最大6時間です。Neon の公開文書にはデータバックアップを30日保持するとあります。削除したデータがバックアップから消える時期は未確認で、運営側の復旧操作により削除前の状態が戻る可能性があります。詳細: ";
+  const backupPolicyLink = doc.createElement("a");
+  backupPolicyLink.href = "https://neon.com/docs/security/security-overview";
+  backupPolicyLink.target = "_blank";
+  backupPolicyLink.rel = "noopener noreferrer";
+  backupPolicyLink.textContent = "Neon セキュリティ情報";
+  accountExplanation.append(backupPolicyLink);
   const showDeleteForm = doc.createElement("button");
   showDeleteForm.type = "button";
   showDeleteForm.textContent = "アカウント削除へ進む";
