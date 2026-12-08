@@ -27,7 +27,12 @@ function setup() {
     },
   };
   const deps: AuthHttpDependencies = { origin, sessionTtlMs: 100, credentials, sessions,
-    rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } } };
+    rateLimiter: { async allow() { return true; }, async allowCredentials() { return true; } },
+    async deleteAccount(userId) {
+      calls.push(`delete:${userId}`);
+      for (const [tokenHash, record] of records) if (record.userId === userId) records.delete(tokenHash);
+      return userId === "u1";
+    } };
   return { deps, calls, advance(time: number) { now = time; } };
 }
 
@@ -75,6 +80,30 @@ test("CSRF を取得後に登録・ログイン・期限確認・ログアウト
   current = await handler(req("/auth/session", "GET", { cookie: sessionCookie }));
   assert.deepEqual(await current.json(), { authenticated: false });
   assert.deepEqual(state.calls, ["register", "login"]);
+});
+
+test("アカウント削除は CSRF・有効セッション・現在のパスワードを要求し、成功時に Cookie を消す", async () => {
+  const state = setup();
+  const handler = createAuthHttpHandler(state.deps);
+  const c = await csrf(handler);
+  const login = await handler(req("/auth/login", "POST", postHeaders(c), loginBody));
+  const sessionCookie = login.headers.get("set-cookie")!.split(";")[0];
+  const headers = postHeaders(c, sessionCookie);
+
+  const noSession = await handler(req("/auth/delete-account", "POST", postHeaders(c), loginBody));
+  assert.equal(noSession.status, 401);
+  const wrongPassword = await handler(req("/auth/delete-account", "POST", headers, JSON.stringify({ username: "user", password: "wrong" })));
+  assert.equal(wrongPassword.status, 401);
+  assert.equal(state.calls.includes("delete:u1"), false);
+  const invalidCsrf = await handler(req("/auth/delete-account", "POST", { ...headers, "x-csrf-token": "B".repeat(43) }, loginBody));
+  assert.equal(invalidCsrf.status, 403);
+
+  const removed = await handler(req("/auth/delete-account", "POST", headers, loginBody));
+  assert.equal(removed.status, 200);
+  assert.deepEqual(await removed.json(), { ok: true });
+  assert.match(removed.headers.get("set-cookie")!, /Max-Age=0/);
+  assert.equal(state.calls.at(-1), "delete:u1");
+  assert.deepEqual(await (await handler(req("/auth/session", "GET", { cookie: sessionCookie }))).json(), { authenticated: false });
 });
 
 test("登録結果によってユーザー名の存在を応答から判別させない", async () => {

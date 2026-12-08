@@ -36,8 +36,35 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   const logout = doc.createElement("button");
   logout.type = "button";
   logout.textContent = "ログアウト";
+  const accountPanel = doc.createElement("section");
+  accountPanel.setAttribute("aria-labelledby", "account-delete-title");
+  const accountTitle = doc.createElement("h3");
+  accountTitle.id = "account-delete-title";
+  accountTitle.textContent = "アカウントの削除";
+  const accountExplanation = doc.createElement("p");
+  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を削除します。元に戻せません。削除後のデータベース事業者バックアップからの消去時期は確認できていません。";
+  const showDeleteForm = doc.createElement("button");
+  showDeleteForm.type = "button";
+  showDeleteForm.textContent = "アカウント削除へ進む";
+  const deleteForm = doc.createElement("form");
+  const deletePasswordLabel = doc.createElement("label");
+  deletePasswordLabel.textContent = "本人確認のため現在のパスワードを入力";
+  const deletePassword = doc.createElement("input");
+  deletePassword.type = "password";
+  deletePassword.autocomplete = "current-password";
+  deletePassword.required = true;
+  deletePasswordLabel.append(deletePassword);
+  const confirmDelete = doc.createElement("button");
+  confirmDelete.type = "submit";
+  confirmDelete.textContent = "アカウントと保存データを削除";
+  const cancelDelete = doc.createElement("button");
+  cancelDelete.type = "button";
+  cancelDelete.textContent = "キャンセル";
+  deleteForm.append(deletePasswordLabel, confirmDelete, cancelDelete);
+  deleteForm.hidden = true;
+  accountPanel.append(accountTitle, accountExplanation, showDeleteForm, deleteForm);
   form.append(usernameLabel, passwordLabel, submit, toggle);
-  root.replaceChildren(status, recoveryNotice, form, logout);
+  root.replaceChildren(status, recoveryNotice, form, logout, accountPanel);
   let busy = true;
   let creating = false;
   let authenticated = false;
@@ -52,10 +79,11 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     }
     form.hidden = authenticated;
     logout.hidden = !authenticated;
+    accountPanel.hidden = !authenticated;
     password.autocomplete = creating ? "new-password" : "current-password";
     submit.textContent = creating ? "アカウントを作成" : "ログイン";
     toggle.textContent = creating ? "ログイン画面へ" : "アカウントを作成する";
-    for (const control of [username, password, submit, toggle, logout]) control.disabled = busy || !transport;
+    for (const control of [username, password, submit, toggle, logout, showDeleteForm, deletePassword, confirmDelete, cancelDelete]) control.disabled = busy || !transport;
   }
 
   async function csrf(): Promise<string> {
@@ -130,6 +158,47 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         status.textContent = "ログアウトしました。";
       } catch { status.textContent = "ログアウトできませんでした。"; }
       finally { password.value = ""; busy = false; render(); }
+    })();
+  });
+
+  showDeleteForm.addEventListener("click", () => {
+    if (busy || !authenticated) return;
+    deleteForm.hidden = false;
+    showDeleteForm.hidden = true;
+    deletePassword.focus();
+  });
+  cancelDelete.addEventListener("click", () => {
+    if (busy) return;
+    deletePassword.value = "";
+    deleteForm.hidden = true;
+    showDeleteForm.hidden = false;
+    showDeleteForm.focus();
+  });
+  deleteForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (busy || !transport || !authenticated || !deleteForm.reportValidity()) return;
+    if (options.canSignOut && !options.canSignOut()) return;
+    if (!doc.defaultView?.confirm("アカウント、保存文書、共有リンクを削除します。この操作は元に戻せません。削除してよいですか？")) return;
+    busy = true;
+    status.textContent = "アカウントと保存データを削除しています…";
+    render();
+    void (async () => {
+      let removed = false;
+      try {
+        const token = await csrf();
+        const response = await transport("/auth/delete-account", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+          body: JSON.stringify({ username: username.value, password: deletePassword.value }),
+        });
+        if (!response.ok) throw new Error("account deletion failed");
+        authenticated = false;
+        removed = true;
+        deletePassword.value = "";
+        deleteForm.hidden = true;
+        showDeleteForm.hidden = false;
+        status.textContent = "アカウントと保存データを削除しました。";
+      } catch { status.textContent = "アカウントを削除できませんでした。入力内容と接続を確認してください。"; }
+      finally { deletePassword.value = ""; busy = false; render(); if (removed) username.focus(); }
     })();
   });
 

@@ -29,7 +29,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await client.connect();
     await client.query(`CREATE SCHEMA "${schema}"`); schemaCreated = true;
     await client.query(`SET search_path TO "${schema}"`);
-    for (const path of ["../../server/documents/sql/documents.candidate.sql", "../../server/documents/sql/shares.candidate.sql", "../../server/auth/sql/credentials.candidate.sql", "../../server/auth/sql/sessions.candidate.sql", "../../server/auth/sql/rate-limit.candidate.sql"]) await client.query(await readFile(new URL(path, import.meta.url), "utf8"));
+    for (const path of ["../../server/auth/sql/credentials.candidate.sql", "../../server/auth/sql/sessions.candidate.sql", "../../server/documents/sql/documents.candidate.sql", "../../server/documents/sql/shares.candidate.sql", "../../server/auth/sql/rate-limit.candidate.sql"]) await client.query(await readFile(new URL(path, import.meta.url), "utf8"));
     const query = async (sql: string, values: string[]) => (await client.query(sql, values)).rows;
     const key = join(folder, "key.pem"); const cert = join(folder, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=localhost"], { stdio: "ignore" });
@@ -78,10 +78,10 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.goto(origin); await mount(page);
     await page.getByRole("button", { name: "アカウントを作成する" }).click();
     await page.locator('input[autocomplete="username"]').fill("browser-test");
-    await page.locator('input[type="password"]').fill("test-only-password");
+    await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("test-only-password");
     await page.getByRole("button", { name: "アカウントを作成", exact: true }).click();
     await page.getByText("登録手続きを受け付けました。ログインをお試しください。").waitFor();
-    await page.locator('input[type="password"]').fill("test-only-password");
+    await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("test-only-password");
     await page.getByRole("button", { name: "ログイン", exact: true }).click();
     await page.getByRole("button", { name: "新しい文書" }).click();
     const cookies = await author.cookies();
