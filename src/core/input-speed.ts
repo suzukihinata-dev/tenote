@@ -13,6 +13,11 @@ export function classifyInputInterval(previous: number | null, current: number):
   return "slow";
 }
 
+/** 文字入力として使われる1字キーを受け入れ、空白と候補番号キーは除く。 */
+export function isCompositionCharacterKey(key: string): boolean {
+  return Array.from(key).length === 1 && !/\s/u.test(key) && !/^\p{Number}$/u.test(key);
+}
+
 /**
  * 確実に直接入力と分かる単一文字の確定イベントのみ測定する。
  * その他の編集や入力元不明のイベントは reset し、その操作を不明とする。
