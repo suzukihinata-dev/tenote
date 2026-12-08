@@ -20,7 +20,7 @@
 - [x] R1-019 元に戻す・やり直す操作に入力属性を対応させる @suzukihinata-dev ([#21](https://github.com/suzukihinata-dev/tenote/issues/21))
   - 入力・貼り付け・削除の元に戻す・やり直す操作で本文と属性を一体で復元することをブラウザで確認。
 - [x] R1-020 入力速度に応じた文字表示を実装する @KMC-Y-Kimura @suzukihinata-dev ([#22](https://github.com/suzukihinata-dev/tenote/issues/22))
-  - 直接入力の間隔を計測し、暫定案の境界と表示色、対象外の操作後のリセットをブラウザで確認。
+  - 直接入力の間隔を計測し、暫定案の境界、本文入力中の表示色、対象外の操作後のリセットをブラウザで確認。編集欄では入力操作を保つテキストエリアの上に同じ文字を色別に重ねて表示する。
 - [x] R1-021 入力速度や入力元が不明な範囲の表示を実装する @suzukihinata-dev ([#23](https://github.com/suzukihinata-dev/tenote/issues/23))
   - 区分ごとの文字と色を [入力属性の表示](ATTRIBUTE-DISPLAY.md) に定め、範囲の一覧と凡例を同じ定義から組み立てる。最初の入力、長い中断後、貼り付け・削除・元に戻すの直後、キー操作と一致しない挿入、変換の確定、時刻を取得できない入力、特定できなかった編集、属性のない文書が推測せず不明表示になることをブラウザで確認。OS の日本語入力エンジンと音声入力での確認は R1-030。
 - [x] R1-022 表示の凡例と限界の説明を実装する @suzukihinata-dev ([#24](https://github.com/suzukihinata-dev/tenote/issues/24))
