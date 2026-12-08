@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyCompositionKeyIntervals, classifyInputInterval, createCompositionSpeedTracker, createInputSpeedTracker } from "../src/core/input-speed.ts";
+import { classifyCompositionKeyIntervals, classifyInputInterval, createCompositionSpeedTracker, createInputSpeedTracker, isCompositionCharacterKey } from "../src/core/input-speed.ts";
 
 test("速度の区分は境界とその前後を定義どおりに扱う", () => {
   for (const [elapsed, expected] of [[1, "fast"], [199, "fast"], [200, "medium"], [499, "medium"], [500, "slow"], [4999, "slow"], [5000, "unknown"], [5001, "unknown"]] as const) {
@@ -35,6 +35,16 @@ test("日本語変換のキー間隔中央値を速度区分にする", () => {
   assert.equal(classifyCompositionKeyIntervals([100]), "unknown");
   assert.equal(classifyCompositionKeyIntervals([100, 5100]), "unknown");
   assert.equal(classifyCompositionKeyIntervals([100, 100]), "unknown");
+});
+
+test("日本語変換では英字とかなの1字キーを測り、空白や候補番号は除く", () => {
+  assert.equal(isCompositionCharacterKey("a"), true);
+  assert.equal(isCompositionCharacterKey("あ"), true);
+  assert.equal(isCompositionCharacterKey("の"), true);
+  assert.equal(isCompositionCharacterKey(" "), false);
+  assert.equal(isCompositionCharacterKey("3"), false);
+  assert.equal(isCompositionCharacterKey("３"), false);
+  assert.equal(isCompositionCharacterKey("ArrowDown"), false);
 });
 
 test("変換中に5秒以上あけば、それ以前のキー間隔を使わない", () => {
