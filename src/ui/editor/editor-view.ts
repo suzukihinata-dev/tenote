@@ -29,6 +29,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   let props = initialProps;
   let reflectedText = initialProps.state.document?.text ?? "";
   let pending: { before: string; start: number; end: number; inputType: string; isComposing: boolean; isTrusted: boolean } | null = null;
+  let compositionBase: { document: NonNullable<EditorViewProps["state"]["document"]>; start: number; end: number } | null = null;
   let directKey: string | null = null;
   const element = document.createElement("section");
   const label = document.createElement("label");
@@ -103,12 +104,38 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
       input?.data === directKey && edit?.text === directKey ? directKey : null;
     directKey = null;
     reflectedText = after;
+    if (compositionBase && inputType === "insertCompositionText") {
+      const { document: base, start, end } = compositionBase;
+      const prefix = base.text.slice(0, start);
+      const suffix = base.text.slice(end);
+      if (after.length >= prefix.length + suffix.length && after.startsWith(prefix) && after.endsWith(suffix)) {
+        const insertedEnd = after.length - suffix.length;
+        const delta = insertedEnd - end;
+        const spans = [] as typeof base.spans;
+        for (const span of base.spans) {
+          const leftEnd = Math.min(span.end, start);
+          if (span.start < leftEnd) spans.push({ ...span, end: leftEnd });
+          const rightStart = Math.max(span.start, end);
+          if (span.end > rightStart) spans.push({ ...span, start: rightStart + delta, end: span.end + delta });
+        }
+        if (insertedEnd > start) spans.push({ start, end: insertedEnd, kind: "unknown", speed: "unknown" });
+        renderColorLayer({ ...base, text: after, spans });
+      } else {
+        // 変換範囲を確定できない場合は、本文を推測せず全体を不明色で見せる。
+        renderColorLayer({ ...base, text: after, spans: [] });
+      }
+    }
     if (props.state.document) exportButton.update({ ...props.state.document, text: after });
     options.onObservedEdit?.({ before, after, edit, inputType, isComposing: composing, isTrusted: trusted,
       ...(key ? { directKey: key } : {}) });
     props.onTextChange(after);
   };
   const onSave = (): void => props.onSave();
+  const onCompositionStart = (): void => {
+    const current = props.state.document;
+    if (!current || textarea.value !== current.text) return;
+    compositionBase = { document: current, start: textarea.selectionStart, end: textarea.selectionEnd };
+  };
   const syncColorLayerScroll = (): void => {
     colorLayer.scrollTop = textarea.scrollTop;
     colorLayer.scrollLeft = textarea.scrollLeft;
@@ -138,6 +165,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   textarea.addEventListener("keyup", clearDirectKey);
   textarea.addEventListener("blur", clearDirectKey);
   textarea.addEventListener("compositionstart", clearDirectKey);
+  textarea.addEventListener("compositionstart", onCompositionStart);
   textarea.addEventListener("scroll", syncColorLayerScroll);
   saveButton.addEventListener("click", onSave);
 
@@ -148,6 +176,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     }
     props = nextProps;
     const currentDocument = props.state.document;
+    compositionBase = null;
     exportButton.update(currentDocument);
     renderColorLayer(currentDocument);
     textarea.disabled = currentDocument === null;
@@ -169,6 +198,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
       textarea.removeEventListener("keyup", clearDirectKey);
       textarea.removeEventListener("blur", clearDirectKey);
       textarea.removeEventListener("compositionstart", clearDirectKey);
+      textarea.removeEventListener("compositionstart", onCompositionStart);
       textarea.removeEventListener("scroll", syncColorLayerScroll);
       saveButton.removeEventListener("click", onSave);
       exportButton.destroy();
