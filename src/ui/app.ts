@@ -19,19 +19,18 @@ export interface AppOptions {
   repository?: CheckedDocumentRepository;
   /** 編集画面が入力間隔を測る時計。確認用に切り替えられる。 */
   now?: () => number;
-  /** 明示的に注入したときだけ使う、未公開の統合試験用接続。 */
-  experimentalHttpTransport?: DocumentTransport;
+  /** 保存先をHTTP APIへ切り替える通信手段。Cookieは同一オリジンで送る。 */
+  httpTransport?: DocumentTransport;
   storageExplanation?: string;
 }
 
 /**
- * 認証後に文書を作成・編集し、暫定の保存先へ保存できる。
- * 保存先は Neon を予定しているが未実装で、画面は保存先の実装に依存しない。
+ * 認証後に文書を作成・編集する。既定はブラウザ内保存で、指定すると HTTP API を使う。
  */
 export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   const hash = root.ownerDocument.defaultView?.location.hash ?? "";
-  if (options.experimentalHttpTransport && hash.startsWith("#share=")) {
-    mountSharedView(root, new HttpSharing(options.experimentalHttpTransport), hash.slice("#share=".length));
+  if (options.httpTransport && hash.startsWith("#share=")) {
+    mountSharedView(root, new HttpSharing(options.httpTransport), hash.slice("#share=".length));
     return;
   }
   root.innerHTML = `
@@ -82,18 +81,18 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   };
   /** ログイン後に文書の一覧と編集画面を組み立てる。ログインするまで文書は読み込まない。 */
   const openWorkspace = (focusNext: boolean): void => {
-    const repository = options.experimentalHttpTransport ? new HttpDocumentRepository(options.experimentalHttpTransport) :
+    const repository = options.httpTransport ? new HttpDocumentRepository(options.httpTransport) :
       options.repository ?? new IndexedDbDocumentRepository();
     const instance = new DocumentWorkspace(workspaceRoot, repository, {
       createId: () => crypto.randomUUID(),
       now: () => new Date().toISOString(),
       confirmDiscard,
       headingLevel: "h3",
-      ...(options.experimentalHttpTransport ? { storageExplanation: options.storageExplanation ?? "これは検証用の保存画面です。保存先や認証の運用は未確認です。テキスト書き出しでは本文のみを保存します。" } : {}),
-      recoveryAvailable: Boolean(options.experimentalHttpTransport),
-      ...(options.experimentalHttpTransport ? { onShare: (document: TenoteDocument) => {
+      ...(options.httpTransport ? { storageExplanation: options.storageExplanation ?? "HTTP APIを使う保存画面です。保存先と認証の運用を確認してください。テキスト書き出しでは本文のみを保存します。" } : {}),
+      recoveryAvailable: Boolean(options.httpTransport),
+      ...(options.httpTransport ? { onShare: (document: TenoteDocument) => {
         shareView?.destroy();
-        shareView = mountShareView(sharingRoot, new HttpSharing(options.experimentalHttpTransport!), document.id, document.title);
+        shareView = mountShareView(sharingRoot, new HttpSharing(options.httpTransport!), document.id, document.title);
       } } : {}),
       mountEditor: mountWorkspaceEditor,
     });
@@ -107,8 +106,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   const closeWorkspace = (): void => { shareView?.destroy(); shareView = null; recoveryView?.destroy(); recoveryView = null; workspace?.destroy(); workspace = null; };
   const canSignOut = (): boolean => !workspace || workspace.canClose() ||
     Boolean(win?.confirm("保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？"));
-  if (options.experimentalHttpTransport) {
-    mountUsernameAuthPrototype(area, options.experimentalHttpTransport, {
+  if (options.httpTransport) {
+    mountUsernameAuthPrototype(area, options.httpTransport, {
       canSignOut,
       onAuthenticatedChange(authenticated) {
         documents.hidden = !authenticated;

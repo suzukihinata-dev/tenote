@@ -1,11 +1,11 @@
-/** 未公開試作。実際の fetch や認証設定には接続しない。 */
+/** ユーザー名・パスワード認証画面。同一オリジンの HTTP API は呼び出し側から受け取る。 */
 export type UsernameAuthTransport = (path: string, init: {
   method: "GET" | "POST";
   headers?: Record<string, string>;
   body?: string;
 }) => Promise<Response>;
 
-/** username/password 認証 HTTP の試験用画面。運用認証に接続する前に別途検証が必要。 */
+/** HTTP API 版のユーザー名・パスワード認証画面。 */
 export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null, options: {
   onAuthenticatedChange?: (authenticated: boolean) => void;
   canSignOut?: () => boolean;

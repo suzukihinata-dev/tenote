@@ -68,7 +68,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
           set("fake-docs", docs);
           return input.action === "delete" || input.action === "restore" ? response({ version: docs[id].version }) : response({ document: docs[id].document, version: docs[id].version }, input.action === "create" ? 201 : 200);
         };
-        mountApp(document.querySelector("div"), { experimentalHttpTransport: transport });
+        mountApp(document.querySelector("div"), { httpTransport: transport });
       });
     };
     const login = async name => {
@@ -79,7 +79,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     };
     await mount();
     await login("alice");
-    await page.getByText(/これは検証用の保存画面です/).waitFor();
+    await page.getByText(/HTTP APIを使う保存画面です/).waitFor();
     await page.getByRole("button", { name: "新しい文書" }).click();
     await page.getByLabel("タイトル").fill("文章");
     await page.getByLabel("本文").fill("hello");

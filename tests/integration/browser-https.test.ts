@@ -72,7 +72,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
         const path = "/src/ui/app.ts";
         const { mountApp } = await import(path);
         document.body.replaceChildren(document.createElement("div"));
-        mountApp(document.querySelector("div"), { experimentalHttpTransport: (url: string, init: RequestInit) => fetch(url.startsWith("/auth/") ? `/api/auth-${url.slice(6)}` : url, { ...init, credentials: "same-origin" }) });
+        mountApp(document.querySelector("div"), { httpTransport: (url: string, init: RequestInit) => fetch(url.startsWith("/auth/") ? `/api/auth-${url.slice(6)}` : url, { ...init, credentials: "same-origin" }) });
       });
     };
     await page.goto(origin); await mount(page);

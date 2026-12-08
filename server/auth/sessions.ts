@@ -27,10 +27,7 @@ function serverNow(clock: () => number): number {
   return now;
 }
 
-/**
- * セッション部品の試作。TTL は発行するサーバー側が指定する。
- * HTTP、Cookie、CSRF、共有ストア、レート制限、ユーザー権限の検証は未実装。
- */
+/** セッション用トークンの発行・検証。TTL はサーバー側が指定し、保存先にはハッシュだけを渡す。 */
 export function createSessionService(repository: SessionRepository, clock: () => number = Date.now) {
   return {
     async issue(userId: string, ttlMs: number): Promise<{ token: string; expiresAt: number }> {

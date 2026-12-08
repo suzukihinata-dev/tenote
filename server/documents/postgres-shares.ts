@@ -22,7 +22,7 @@ function content(value: unknown): SharedDocument {
 }
 const metadata = `id::text AS id, mode, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at, (revoked_at IS NOT NULL) AS revoked`;
 
-/** 未公開の候補スキーマ用部品。ownerId は認証済みセッションから取得する。 */
+/** 共有用の PostgreSQL 部品。ownerId は認証済みセッションから取得する。候補スキーマは本番未適用。 */
 export function createPostgresShareRepository(query: ShareQuery) {
   return {
     async create(ownerId: string, documentId: string, mode: ShareMode): Promise<{ token: string; share: ShareSummary } | null> {
