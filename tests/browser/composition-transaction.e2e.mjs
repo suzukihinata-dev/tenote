@@ -81,7 +81,7 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
   }
 });
 
-test("変換中の文字キー間隔を、確定した日本語の速度色へ反映する", { timeout: 30000 }, async (t) => {
+test("変換の確定間隔を文字キー数で割り、次の確定範囲へ反映する", { timeout: 30000 }, async (t) => {
   if (!executablePath) throw new Error("Chrome が見つかりません");
   const cacheDir = await mkdtemp(join(tmpdir(), "tenote-ime-speed-"));
   const server = await createServer({ configFile: false, cacheDir, server: { host: "127.0.0.1", port: 0 } });
@@ -116,10 +116,22 @@ test("変換中の文字キー間隔を、確定した日本語の速度色へ�
       element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
     });
     strictEqual(await page.evaluate(() => window.current.text), "");
-    strictEqual(await page.locator("[data-attribute-color-layer] > span").first().evaluate(element => getComputedStyle(element).color), "rgb(29, 78, 216)");
+    strictEqual(await page.locator("[data-attribute-color-layer] > span").first().evaluate(element => getComputedStyle(element).color), "rgb(75, 85, 99)");
     await field.evaluate(element => element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "きょう" })));
     await page.waitForFunction(() => window.current.text === "きょう");
-    deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "fast" }]);
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "unknown" }]);
+    await field.evaluate(element => { element.setSelectionRange(3, 3); element.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })); });
+    await page.keyboard.type("kana");
+    await field.evaluate(element => {
+      element.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+      element.value = "きょうかな";
+      element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
+      element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "かな" }));
+    });
+    await page.waitForFunction(() => window.current.text === "きょうかな");
+    deepStrictEqual(await page.evaluate(() => window.current.spans), [
+      { start: 0, end: 3, kind: "ime", speed: "unknown" }, { start: 3, end: 5, kind: "ime", speed: "fast" },
+    ]);
   } finally {
     if (browser) await browser.close();
     await server.close();

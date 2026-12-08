@@ -28,6 +28,8 @@ export interface EditorViewOptions {
 export function createEditorView(initialProps: EditorViewProps, options: EditorViewOptions = {}): {
   element: HTMLElement;
   update(props: EditorViewProps): void;
+  finishCompositionSpeed(time: number, committed: boolean): SpeedBand;
+  resetCompositionSpeed(): void;
   destroy(): void;
 } {
   let props = initialProps;
@@ -96,8 +98,11 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const printableCompositionKey = event.isTrusted && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
       isCompositionCharacterKey(event.key);
     if (printableCompositionKey) {
-      if (compositionBase) compositionSpeed = compositionSpeedTracker.record(time);
+      if (compositionBase) compositionSpeedTracker.record(time);
       else lastPrintableKeyTime = time;
+    }
+    if (compositionBase && event.isTrusted && (event.key === "Process" || event.key === "Unidentified") && /^Key[A-Z]$/.test(event.code)) {
+      compositionSpeedTracker.unavailable();
     }
     directKey = event.isTrusted && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       /^[\x20-\x7e]$/.test(event.key) ? event.key : null;
@@ -118,6 +123,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const key = trusted && !composing && inputType === "insertText" && directKey !== null &&
       input?.data === directKey && edit?.text === directKey ? directKey : null;
     directKey = null;
+    if (!compositionBase) lastPrintableKeyTime = null;
     reflectedText = after;
     if (compositionBase && inputType === "insertCompositionText") {
       const { document: base, start, end } = compositionBase;
@@ -155,7 +161,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     const firstKeyTime = lastPrintableKeyTime !== null && time >= lastPrintableKeyTime && time - lastPrintableKeyTime < 500
       ? lastPrintableKeyTime : undefined;
     compositionSpeedTracker.start(firstKeyTime);
-    compositionSpeed = compositionSpeedTracker.current();
+    compositionSpeed = "unknown";
     lastPrintableKeyTime = null;
   };
   const syncColorLayerScroll = (): void => {
@@ -192,6 +198,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   saveButton.addEventListener("click", onSave);
 
   function update(nextProps: EditorViewProps): void {
+    if (props.state.document?.id !== nextProps.state.document?.id) compositionSpeedTracker.reset();
     if (props.state.document?.id !== nextProps.state.document?.id ||
         reflectedText !== (nextProps.state.document?.text ?? "")) {
       pending = null;
@@ -199,7 +206,6 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     props = nextProps;
     const currentDocument = props.state.document;
     compositionBase = null;
-    compositionSpeedTracker.reset();
     compositionSpeed = "unknown";
     exportButton.update(currentDocument);
     renderColorLayer(currentDocument);
@@ -215,6 +221,11 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   return {
     element,
     update,
+    finishCompositionSpeed(time, committed): SpeedBand {
+      if (!committed) { compositionSpeedTracker.cancel(); return "unknown"; }
+      return compositionSpeedTracker.commit(time);
+    },
+    resetCompositionSpeed(): void { compositionSpeedTracker.reset(); },
     destroy(): void {
       textarea.removeEventListener("input", onInput);
       textarea.removeEventListener("beforeinput", onBeforeInput);
