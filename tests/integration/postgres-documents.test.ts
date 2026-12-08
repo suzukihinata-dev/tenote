@@ -85,6 +85,13 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.notEqual(fixed.token, latest.token);
     assert.equal((await shares.list("bob", "share-doc")).length, 0);
     assert.equal((await shares.list("alice", "share-doc")).length, 2);
+    const sharesOnSecondConnection = createPostgresShareRepository(query(second));
+    const concurrent = await Promise.all([
+      shares.create("alice", "share-doc", "latest"),
+      sharesOnSecondConnection.create("alice", "share-doc", "latest"),
+    ]);
+    assert.ok(concurrent[0] && concurrent[1]);
+    assert.notEqual(concurrent[0].share.id, concurrent[1].share.id);
     const stored = await first.query("SELECT token_hash FROM tenote_shares WHERE id = $1", [fixed.share.id]);
     assert.notEqual(stored.rows[0].token_hash, fixed.token);
     await repo.update("alice", { ...sharedDoc, title: "変更後" }, "0");
@@ -102,6 +109,12 @@ test("実 PostgreSQL で所有者分離、競合、削除・復元と共有を�
     assert.equal(await shares.revoke("alice", fixed.share.id), true);
     assert.equal(await shares.resolve(fixed.token), null);
     assert.equal((await shares.resolve(latest.token))?.title, "変更後");
+    const repeatedRevocation = await Promise.all([
+      shares.revoke("alice", concurrent[0]!.share.id),
+      sharesOnSecondConnection.revoke("alice", concurrent[0]!.share.id),
+    ]);
+    assert.equal(repeatedRevocation.filter(Boolean).length, 1);
+    assert.equal(await shares.resolve(concurrent[0]!.token), null);
     const token = Buffer.alloc(32, 3).toString("base64url");
     const csrf = Buffer.alloc(32, 4).toString("base64url");
     const handler = createShareHttpHandler({ origin: "https://tenote.test", shares, sessions: { async authenticate(value) { return value === token ? { userId: "alice" } : null; } } });
