@@ -10,6 +10,7 @@
  *
  * 前提: macOS、Google Chrome、Xcode Command Line Tools (clang)、このプロセスにシステム設定の「支援機能」の許可。
  * 実行: node scripts/verify-japanese-input.mjs [--out 記録の出力先.json]
+ * 色確認: --color-only [--long-phrase] [--google-ime | --macos-ime | --kana-ime]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,6 +27,9 @@ const outIndex = process.argv.indexOf("--out");
 const outFile = outIndex > 0 ? process.argv[outIndex + 1] : null;
 const sample = "一行目\n二行目";
 const colorOnly = process.argv.includes("--color-only");
+const longPhrase = process.argv.includes("--long-phrase");
+const kanaMode = process.argv.includes("--kana-ime");
+const readingForColorCheck = kanaMode ? "かな" : longPhrase ? "bokunonamaehasuzukihinatadesu" : "kyou";
 // System Events のキーコード。
 const keyCodes = { return: 36, escape: 53, space: 49, backspace: 51, down: 125 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,7 +38,14 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const inputSources = [
   { label: "Google 日本語入力", option: "Google 日本語入力", id: "com.google.inputmethod.Japanese.base" },
   { label: "macOS 標準の日本語入力 (ローマ字入力・ひらがな)", option: "macOS 標準の日本語入力", id: "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese" },
+  { label: "macOS 標準の日本語入力 (かな入力・ひらがな)", option: "macOS 標準の日本語入力", id: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese" },
 ];
+const onlyGoogle = process.argv.includes("--google-ime");
+const onlyMacOS = process.argv.includes("--macos-ime");
+const onlyKana = process.argv.includes("--kana-ime");
+const sourcesToCheck = onlyGoogle ? inputSources.filter(source => source.id === "com.google.inputmethod.Japanese.base") :
+  onlyMacOS ? inputSources.filter(source => source.id === "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese") :
+  onlyKana ? inputSources.filter(source => source.id === "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese") : inputSources;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -126,7 +137,12 @@ try {
       if (attempt > 0) await focusField();
       const before = await value();
       const starts = await countEvents("compositionstart");
-      await stroke(reading);
+      if (kanaMode) {
+        const keyCodeForKana = { "か": 17, "な": 32 };
+        const kana = reading === "a" ? "か" : reading;
+        assert(Array.from(kana).every(character => keyCodeForKana[character] !== undefined), `未対応のかなキーです: ${reading}`);
+        for (const character of kana) await press(keyCodeForKana[character]);
+      } else await stroke(reading);
       await sleep(900);
       if ((await countEvents("compositionstart")) > starts) return before;
       const current = await value();
@@ -153,7 +169,7 @@ try {
   const selectInput = async (id) => { inputSource("select", id); await sleep(1000); };
   const typeAscii = async (text) => { await selectInput(ascii); await focusField(); await stroke(text); await sleep(600); };
 
-  for (const [index, ime] of inputSources.entries()) {
+  for (const [index, ime] of sourcesToCheck.entries()) {
     const result = { inputSource: ime.label, inputSourceId: ime.id };
     report.results.push(result);
     await ensureFront();
@@ -184,7 +200,9 @@ try {
     if (!colorOnly) await typeAscii("aa");
     const base = colorOnly ? "" : "aa";
     if (!colorOnly) await selectInput(ime.id);
-    await compose("kyou");
+    const logBeforeComposition = await entries();
+    const lastSequenceBeforeComposition = logBeforeComposition.at(-1)?.seq ?? 0;
+    await compose(readingForColorCheck);
     result.composing = (await value()).slice(base.length);
     result.colorsDuringComposition = await colorSegments();
     if (process.env.TENOTE_IME_COLOR_SCREENSHOT) {
@@ -207,7 +225,18 @@ try {
       `変換中の文字に速度色が付きませんでした: ${JSON.stringify(preview)}`);
     assert(committed && committed.color === preview.color,
       `確定した日本語に変換中と同じ速度色が付きませんでした: ${JSON.stringify(committed)}`);
-    if (colorOnly) break;
+    if (colorOnly) {
+      const keydowns = (await entries()).filter(entry => entry.seq > lastSequenceBeforeComposition &&
+        entry.kind === "event" && entry.field === "本文" && entry.type === "keydown" && entry.trusted &&
+        Array.from(entry.key ?? "").length === 1 && !/\s/u.test(entry.key) && !/^\p{Number}$/u.test(entry.key));
+      result.compositionKeydowns = keydowns.map(entry => ({ key: entry.key, at: entry.at }));
+      result.compositionKeyIntervalsMs = keydowns.slice(1).map((entry, index) =>
+        Math.round((Date.parse(entry.at) - Date.parse(keydowns[index].at)) * 10) / 10);
+      result.compositionEvents = (await entries()).filter(entry => entry.seq > lastSequenceBeforeComposition &&
+        entry.kind === "event" && entry.field === "本文" && ["keydown", "compositionstart", "compositionend", "input"].includes(entry.type))
+        .map(({ type, inputType, key, data, trusted, at }) => ({ type, inputType, key, data, trusted, at }));
+      break;
+    }
     await typeAscii("bb");
     const afterCommit = await value();
     assert(afterCommit === `${base}${result.committed}bb`, `確定の前後の本文が想定と違います: ${JSON.stringify(afterCommit)}`);
