@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createApiRouter } from "../server/api-router.ts";
 
-test("share reads and management requests use the source rate limit", async () => {
+test("document and share API requests use the source rate limit", async () => {
   const limited: string[] = [];
   const router = await createApiRouter({
     origin: "https://tenote.test",
@@ -21,7 +21,9 @@ test("share reads and management requests use the source rate limit", async () =
   const publicRead = await router(new Request("https://tenote.test/api/shared", { headers: { "x-share-token": "invalid" } }));
   const managementRead = await router(new Request("https://tenote.test/api/shares?documentId=doc"));
   const managementWrite = await router(new Request("https://tenote.test/api/shares", { method: "POST" }));
+  const documentsRead = await router(new Request("https://tenote.test/api/documents"));
+  const documentsWrite = await router(new Request("https://tenote.test/api/documents", { method: "POST" }));
 
-  assert.deepEqual([publicRead.status, managementRead.status, managementWrite.status], [429, 429, 429]);
-  assert.equal(limited.length, 3);
+  assert.deepEqual([publicRead.status, managementRead.status, managementWrite.status, documentsRead.status, documentsWrite.status], [429, 429, 429, 429, 429]);
+  assert.equal(limited.length, 5);
 });
