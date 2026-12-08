@@ -20,6 +20,9 @@
 
 ## タスク
 
+- [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
+  - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
+
 - [ ] R1-043 画面の階層と文書操作の見やすさを改善する @suzukihinata-dev ([#105](https://github.com/suzukihinata-dev/tenote/issues/105))
   - 完了条件：画面幅に応じた表示、主操作の整理、文書の識別情報と入力表示の説明を整え、既存操作を検証する。
 
