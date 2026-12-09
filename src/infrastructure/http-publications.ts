@@ -36,6 +36,11 @@ export class HttpPublications {
     if (typeof result.published !== "boolean" || !Array.isArray(result.tags) || !result.tags.every(x => typeof x === "string")) throw new Error("応答が不正です");
     return result as { published: boolean; tags: string[] };
   }
+  async publishedIds(): Promise<string[]> {
+    const result = await this.read("/api/articles?statuses=1");
+    if (!Array.isArray(result.publishedIds) || !result.publishedIds.every(x => typeof x === "string")) throw new Error("応答が不正です");
+    return result.publishedIds as string[];
+  }
   async profile(): Promise<PublicProfile> { return (await this.read("/api/profile")).profile as PublicProfile; }
   async setProfile(profile: PublicProfile): Promise<void> { await this.write("/api/profile", profile); }
   async publish(id: string, version: string, tags: string[]): Promise<void> { await this.write("/api/articles", { action: "publish", id, version, tags }); }

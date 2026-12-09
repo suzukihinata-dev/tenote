@@ -31,6 +31,13 @@ function card(row: Row): ArticleCard {
 /** 公開内容は保存済み版の写し。所有者と版を SQL 内で確認する。 */
 export function createPostgresPublicationRepository(query: PublicationQuery) {
   return {
+    async publishedIds(owner: string): Promise<string[]> {
+      if (!validId(owner)) throw new Error("所有者が不正です");
+      const rows = await query(`SELECT a.document_id FROM tenote_public_articles a JOIN tenote_documents d
+        ON d.id = a.document_id AND d.owner_id = a.owner_id
+        WHERE a.owner_id = $1 AND a.is_public AND d.deleted_at IS NULL`, [owner]);
+      return rows.map(row => { if (!validId(row.document_id)) throw new Error("記事が不正です"); return row.document_id; });
+    },
     async profile(owner: string): Promise<PublicProfile> {
       if (!validId(owner)) throw new Error("所有者が不正です");
       const rows = await query("SELECT display_name, bio FROM tenote_public_profiles WHERE owner_id = $1", [owner]);

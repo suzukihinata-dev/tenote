@@ -42,8 +42,10 @@ label { font-weight: 650; }
 .document-list time { color: #53665c; font-size: .8rem; }
 .document-list__preview { flex: 1 0 100%; margin: 0; color: #53665c; font-size: .9rem; }
 .workspace-editor { margin-top: 1.5rem; padding: 1.5rem; border: 1px solid #dce4db; border-radius: .8rem; background: #f9faf6; }
-.workspace-list-disclosure > summary { cursor: pointer; color: #345f4b; font-weight: 700; padding: .65rem 0; }
-.workspace-list-disclosure > summary:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
+.workspace-back { margin-bottom: 1rem; }
+.workspace-storage-info { margin-bottom: 1rem; color: #52685d; }
+.workspace-storage-info summary { cursor: pointer; }
+.document-list__state { display: inline-block; margin: .25rem .5rem; padding: .2rem .55rem; border-radius: 999px; background: #e6eee9; color: #345f4b; font-size: .85rem; }
 .workspace-editor label { margin: 0 0 1rem; }
 .workspace-editor textarea { min-height: 18rem; border: 1px solid #aabdb0; border-radius: .5rem; resize: vertical; }
 .workspace-editor button { margin: .25rem .35rem .25rem 0; }
