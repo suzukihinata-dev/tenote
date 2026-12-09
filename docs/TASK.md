@@ -20,6 +20,37 @@
 
 ## タスク
 
+### フィード・記事公開への画面刷新
+
+親 Issue: [#118](https://github.com/suzukihinata-dev/tenote/issues/118)。公開設定した記事は誰でも閲覧でき、トピックは投稿時に付ける自由タグを使う。担当者は未定。
+
+- [ ] R1-047 公開記事・プロフィール・画面遷移の仕様を決定する ([#119](https://github.com/suzukihinata-dev/tenote/issues/119))
+  - 先行作業：なし。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-048 公開記事の保存と公開状態を実装する ([#120](https://github.com/suzukihinata-dev/tenote/issues/120))
+  - 先行作業：R1-047。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-049 公開記事の一覧・詳細 API を実装する ([#121](https://github.com/suzukihinata-dev/tenote/issues/121))
+  - 先行作業：R1-047、R1-048。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-050 自由タグの保存・公開集計と絞り込みを実装する ([#122](https://github.com/suzukihinata-dev/tenote/issues/122))
+  - 先行作業：R1-047、R1-048、R1-049。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-051 プロフィールの保存と公開取得を実装する ([#123](https://github.com/suzukihinata-dev/tenote/issues/123))
+  - 先行作業：R1-047。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-052 画面遷移と共通ヘッダーを整える ([#124](https://github.com/suzukihinata-dev/tenote/issues/124))
+  - 先行作業：R1-047。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-053 フィードに公開記事カードを表示する ([#125](https://github.com/suzukihinata-dev/tenote/issues/125))
+  - 先行作業：R1-049、R1-051、R1-052。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-054 ヘッダーの記事検索を実装する ([#126](https://github.com/suzukihinata-dev/tenote/issues/126))
+  - 先行作業：R1-047、R1-049、R1-052。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-055 タグごとのサイドバーを実装する ([#127](https://github.com/suzukihinata-dev/tenote/issues/127))
+  - 先行作業：R1-047、R1-050、R1-052、R1-053。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-056 公開記事の閲覧画面を実装する ([#128](https://github.com/suzukihinata-dev/tenote/issues/128))
+  - 先行作業：R1-047、R1-049、R1-051、R1-052。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-057 記事執筆画面と公開操作を整える ([#129](https://github.com/suzukihinata-dev/tenote/issues/129))
+  - 先行作業：R1-047、R1-048、R1-050、R1-052。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-058 プロフィール設定とアカウント画面を整える ([#130](https://github.com/suzukihinata-dev/tenote/issues/130))
+  - 先行作業：R1-047、R1-051、R1-052。詳細な完了条件と確認方法は Issue を参照。
+- [ ] R1-059 フィードから公開・閲覧まで受け入れ確認を行う ([#131](https://github.com/suzukihinata-dev/tenote/issues/131))
+  - 先行作業：R1-047〜R1-058。詳細な完了条件と確認方法は Issue を参照。
+
 - [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
   - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
 
