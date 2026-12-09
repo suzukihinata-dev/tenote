@@ -78,6 +78,7 @@ try {
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   page = await context.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/manual-verification.html`);
+  await page.getByRole("button", { name: "記事を書く", exact: true }).click();
   await page.getByRole("button", { name: "新しい文書" }).waitFor();
   report.browser = `Google Chrome ${browser.version()}、ヘッドあり`;
 

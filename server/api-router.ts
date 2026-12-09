@@ -10,6 +10,8 @@ import { createPostgresRecoveryRepository } from "./documents/postgres-recovery.
 import { createPostgresShareRepository } from "./documents/postgres-shares.ts";
 import { createDocumentHttpHandler } from "./documents/http-prototype.ts";
 import { createShareHttpHandler } from "./documents/share-http-prototype.ts";
+import { createPostgresPublicationRepository } from "./publications/postgres-publications.ts";
+import { createPublicationHttpHandler } from "./publications/http.ts";
 
 type Query = (sql: string, parameters: string[]) => PromiseLike<Record<string, unknown>[]>;
 export interface ApiRouterOptions { query: Query; origin: string; secret: Uint8Array; clientIdentity: TrustedClientIdentity; sessionTtlMs: number }
@@ -30,6 +32,7 @@ export async function createApiRouter(options: ApiRouterOptions): Promise<(reque
   const shares = createPostgresShareRepository(options.query);
   const documentHttp = createDocumentHttpHandler({ documents, recovery, sessions, origin: options.origin });
   const shareHttp = createShareHttpHandler({ shares, sessions, origin: options.origin });
+  const publicationHttp = createPublicationHttpHandler({ publications: createPostgresPublicationRepository(options.query), sessions, origin: options.origin });
   return async request => {
     const url = new URL(request.url);
     if (/^\/api\/auth-(csrf|register|login|session|logout|delete-account)$/.test(url.pathname)) {
@@ -43,6 +46,10 @@ export async function createApiRouter(options: ApiRouterOptions): Promise<(reque
     if (url.pathname === "/api/shared" || url.pathname === "/api/shares") {
       const limited = await rateLimitResponse(request, "share", rateLimiter);
       return limited ?? shareHttp(request);
+    }
+    if (url.pathname === "/api/articles" || url.pathname === "/api/profile") {
+      const limited = await rateLimitResponse(request, "share", rateLimiter);
+      return limited ?? publicationHttp(request);
     }
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   };

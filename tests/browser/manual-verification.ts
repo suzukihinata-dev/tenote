@@ -8,6 +8,7 @@ import { mountApp } from "../../src/ui/app.ts";
  */
 const root = document.querySelector<HTMLElement>("#app")!;
 mountApp(root, {
+  focusMode: false,
   auth: {
     currentUser: async () => ({ email: "manual-verification@example.invalid" }),
     signIn: async () => {}, signUp: async () => {}, signOut: async () => {},

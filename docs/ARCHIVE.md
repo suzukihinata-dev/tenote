@@ -1,5 +1,20 @@
 # 完了済みタスク
 
+- [x] R1-047 公開記事・プロフィール・画面遷移の仕様を決定する @suzukihinata-dev ([#119](https://github.com/suzukihinata-dev/tenote/issues/119))
+- [x] R1-048 公開記事の保存と公開状態を実装する @suzukihinata-dev ([#120](https://github.com/suzukihinata-dev/tenote/issues/120))
+- [x] R1-049 公開記事の一覧・詳細 API を実装する @suzukihinata-dev ([#121](https://github.com/suzukihinata-dev/tenote/issues/121))
+- [x] R1-050 自由タグの保存・公開集計と絞り込みを実装する @suzukihinata-dev ([#122](https://github.com/suzukihinata-dev/tenote/issues/122))
+- [x] R1-051 プロフィールの保存と公開取得を実装する @suzukihinata-dev ([#123](https://github.com/suzukihinata-dev/tenote/issues/123))
+- [x] R1-052 画面遷移と共通ヘッダーを整える @suzukihinata-dev ([#124](https://github.com/suzukihinata-dev/tenote/issues/124))
+- [x] R1-053 フィードに公開記事カードを表示する @suzukihinata-dev ([#125](https://github.com/suzukihinata-dev/tenote/issues/125))
+- [x] R1-054 ヘッダーの記事検索を実装する @suzukihinata-dev ([#126](https://github.com/suzukihinata-dev/tenote/issues/126))
+- [x] R1-055 タグごとのサイドバーを実装する @suzukihinata-dev ([#127](https://github.com/suzukihinata-dev/tenote/issues/127))
+- [x] R1-056 公開記事の閲覧画面を実装する @suzukihinata-dev ([#128](https://github.com/suzukihinata-dev/tenote/issues/128))
+- [x] R1-057 記事執筆画面と公開操作を整える @suzukihinata-dev ([#129](https://github.com/suzukihinata-dev/tenote/issues/129))
+- [x] R1-058 プロフィール設定とアカウント画面を整える @suzukihinata-dev ([#130](https://github.com/suzukihinata-dev/tenote/issues/130))
+- [x] R1-059 フィードから公開・閲覧まで受け入れ確認を行う @suzukihinata-dev ([#131](https://github.com/suzukihinata-dev/tenote/issues/131))
+  - 仕様、実装、単体試験、ブラウザー試験、隔離した PostgreSQL / Neon での公開・閲覧と権限の確認を実施。今回の画面で OS の実際の日本語入力と本番ログイン・投稿は未確認。
+
 - [x] R1-046 ヘッダーの紹介文を削除する @suzukihinata-dev ([#115](https://github.com/suzukihinata-dev/tenote/issues/115))
   - 指定された2つの紹介文と不要なスタイルを削除。ビルドと画面切り替えのブラウザー自動テストに成功。
 
