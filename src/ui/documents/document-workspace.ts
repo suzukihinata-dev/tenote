@@ -33,8 +33,9 @@ export interface DocumentWorkspaceOptions {
   storageExplanation?: string;
   recoveryAvailable?: boolean;
   onShare?(document: TenoteDocument): void;
-  /** 編集中は文書一覧を折りたたみ、本文に集中できるようにする。 */
+  /** 一覧と編集画面を分ける。 */
   focusMode?: boolean;
+  loadPublishedIds?(): Promise<string[]>;
 }
 
 /** 保存先・文書一覧・編集画面を結び、未保存の変更と操作結果を管理する。 */
@@ -48,7 +49,6 @@ export class DocumentWorkspace {
   private readonly status: HTMLElement;
   private readonly retryList: HTMLButtonElement;
   private readonly list: DocumentList;
-  private readonly listDisclosure: HTMLDetailsElement | null;
   private editor: WorkspaceEditor | null = null;
   private saveShortcut: ((event: KeyboardEvent) => void) | null = null;
   private loading = false;
@@ -87,20 +87,19 @@ export class DocumentWorkspace {
     this.retryList.textContent = "一覧の読み込みを再試行";
     this.retryList.hidden = true;
     this.retryList.addEventListener("click", () => { void this.refresh(); });
-    this.listDisclosure = options.focusMode ? dom.createElement("details") : null;
-    if (this.listDisclosure) {
-      const summary = dom.createElement("summary"); summary.textContent = "記事一覧";
-      this.listDisclosure.className = "workspace-list-disclosure"; this.listDisclosure.open = true;
-      this.listDisclosure.append(summary, this.listRoot);
+    const storageInfo = options.focusMode ? dom.createElement("details") : null;
+    if (storageInfo) {
+      const summary = dom.createElement("summary"); summary.textContent = "保存と共有について";
+      storageInfo.className = "workspace-storage-info"; storageInfo.append(summary, explanation);
     }
-    root.replaceChildren(explanation, this.listDisclosure ?? this.listRoot, this.editorArea, this.status, this.retryList);
+    root.replaceChildren(storageInfo ?? explanation, this.listRoot, this.editorArea, this.status, this.retryList);
     this.list = new DocumentList(this.listRoot, {
       onCreate: () => { void this.create(); },
       onOpen: (id) => { void this.open(id); },
       onDelete: (expected) => this.delete(expected),
       onRefresh: () => { void this.refresh(); },
       ...(options.onShare ? { onShare: options.onShare } : {}),
-    }, { headingLevel: options.headingLevel, recoveryAvailable: options.recoveryAvailable });
+    }, { headingLevel: options.headingLevel, recoveryAvailable: options.recoveryAvailable, articleView: options.focusMode });
     this.editorArea.hidden = true;
   }
 
@@ -111,6 +110,7 @@ export class DocumentWorkspace {
 
   async refresh(): Promise<void> {
     const revision = ++this.listRevision;
+    if (this.options.focusMode) this.list.setPublishedIds(null);
     const result = await this.call(() => this.repository.list());
     if (this.disposed || revision !== this.listRevision) return;
     if (result.ok) {
@@ -118,6 +118,12 @@ export class DocumentWorkspace {
       this.list.setDocuments([...result.value].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
       if (!this.retryList.hidden) this.status.textContent = "";
       this.retryList.hidden = true;
+      if (this.options.focusMode) {
+        try {
+          const ids = this.options.loadPublishedIds ? await this.options.loadPublishedIds() : [];
+          if (!this.disposed && revision === this.listRevision) this.list.setPublishedIds(ids);
+        } catch { if (!this.disposed && revision === this.listRevision) this.list.setPublishedIds(null, true); }
+      }
     } else {
       this.status.textContent = "文書一覧を読み込めませんでした。";
       this.retryList.hidden = false;
@@ -136,6 +142,19 @@ export class DocumentWorkspace {
     return !this.saving && !this.deleting && !this.session.snapshot().isDirty;
   }
 
+  /** 未保存内容を確認して一覧へ戻る。 */
+  showList(): boolean {
+    if (this.editor && !this.canLeave()) return false;
+    this.closeEditor();
+    this.session.clear();
+    this.status.textContent = "";
+    void this.refresh().then(() => {
+      if (!this.disposed && !this.root.closest("[hidden]") && this.root.ownerDocument.activeElement === this.root.ownerDocument.body)
+        this.listRoot.querySelector<HTMLButtonElement>("[data-create]")?.focus();
+    });
+    return true;
+  }
+
   /** 編集画面と保存操作を閉じる。 */
   private closeEditor(): void {
     this.editorGeneration++;
@@ -143,7 +162,7 @@ export class DocumentWorkspace {
     this.editor = null;
     this.editorArea.replaceChildren();
     this.editorArea.hidden = true;
-    if (this.listDisclosure) this.listDisclosure.open = true;
+    this.listRoot.hidden = false;
     if (this.saveShortcut !== null) {
       this.editorArea.removeEventListener("keydown", this.saveShortcut);
       this.saveShortcut = null;
@@ -215,9 +234,14 @@ export class DocumentWorkspace {
     this.editor?.destroy();
     this.editorArea.replaceChildren();
     this.editorArea.hidden = false;
-    if (this.listDisclosure) this.listDisclosure.open = false;
+    if (this.options.focusMode) this.listRoot.hidden = true;
     const dom = this.root.ownerDocument;
     const editorRoot = dom.createElement("div");
+    if (this.options.focusMode) {
+      const back = dom.createElement("button"); back.type = "button"; back.className = "workspace-back";
+      back.textContent = "← 記事一覧へ戻る"; back.addEventListener("click", () => { this.showList(); });
+      this.editorArea.append(back);
+    }
     const controls = dom.createElement("div");
     controls.dataset.editorControls = "";
     const save = dom.createElement("button");

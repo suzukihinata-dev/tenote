@@ -13,6 +13,7 @@ export interface DocumentListOptions {
   /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
   headingLevel?: "h2" | "h3";
   recoveryAvailable?: boolean;
+  articleView?: boolean;
 }
 
 /** 端末の時計と設定で表示する。並び順の判定には使わない。 */
@@ -32,6 +33,8 @@ export class DocumentList {
   private readonly root: HTMLElement;
   private readonly actions: DocumentListActions;
   private readonly options: DocumentListOptions;
+  private publishedIds: Set<string> | null = null;
+  private statusError = false;
 
   constructor(root: HTMLElement, actions: DocumentListActions, options: DocumentListOptions = {}) {
     this.root = root;
@@ -42,6 +45,12 @@ export class DocumentList {
   setDocuments(documents: TenoteDocument[]): void {
     this.documents = structuredClone(documents);
     if (!this.documents.some((doc) => doc.id === this.confirmingId)) this.confirmingId = null;
+    this.render();
+  }
+
+  setPublishedIds(ids: string[] | null, failed = false): void {
+    this.publishedIds = ids === null ? null : new Set(ids);
+    this.statusError = failed;
     this.render();
   }
 
@@ -81,14 +90,14 @@ export class DocumentList {
     section.className = "document-list";
     section.setAttribute("aria-label", "保存した文書");
     const heading = doc.createElement(this.options.headingLevel ?? "h2");
-    heading.textContent = "保存した文書";
+    heading.textContent = this.options.articleView ? "記事一覧" : "保存した文書";
     section.append(heading);
-    const create = this.button("新しい文書", () => this.actions.onCreate());
+    const create = this.button(this.options.articleView ? "新規作成" : "新しい文書", () => this.actions.onCreate());
     create.dataset.create = "";
     section.append(create);
     if (this.documents.length === 0) {
       const empty = doc.createElement("p");
-      empty.textContent = "保存した文書はありません。";
+      empty.textContent = this.options.articleView ? "記事はまだありません。新規作成から書き始めましょう。" : "保存した文書はありません。";
       section.append(empty);
     } else {
       const list = doc.createElement("ul");
@@ -99,6 +108,12 @@ export class DocumentList {
         const open = this.button(name, () => this.actions.onOpen(document.id));
         open.className = "document-list__open";
         item.append(open);
+        if (this.options.articleView) {
+          const badge = doc.createElement("span");
+          badge.className = "document-list__state";
+          badge.textContent = this.publishedIds === null ? (this.statusError ? "公開状態を確認できません" : "公開状態を確認中") : this.publishedIds.has(document.id) ? "公開中" : "下書き";
+          item.append(badge);
+        }
         // 無題の文書を見分けられるよう、更新日時を添える。
         const updated = doc.createElement("time");
         updated.dateTime = document.updatedAt;

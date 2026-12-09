@@ -33,6 +33,8 @@ test("公開記事は本人の保存で更新され、未公開や他人の文�
     assert.equal(await articles.get("alice-doc"), null);
     assert.equal(await articles.publish(bob, "alice-doc", "0", ["盗用"]), false);
     assert.equal(await articles.publish(alice, "alice-doc", "0", [" ＡＩ ", "AI", "日本語"]), true);
+    assert.deepEqual(await articles.publishedIds(alice), ["alice-doc"]);
+    assert.deepEqual(await articles.publishedIds(bob), []);
     assert.deepEqual(await articles.tags(), { tags: ["AI", "日本語"], nextCursor: null });
     await articles.updateProfile(alice, { displayName: "筆者", bio: "紹介" });
     const first = await articles.get("alice-doc"); assert.ok(first);
@@ -63,7 +65,10 @@ test("公開記事は本人の保存で更新され、未公開や他人の文�
     const get = (path: string) => handler(new Request(`https://tenote.test${path}`));
     assert.equal((await get("/api/articles?id=alice-doc")).status, 404);
     assert.equal((await get("/api/profile")).status, 401);
+    assert.equal((await get("/api/articles?statuses=1")).status, 401);
     const headers = { origin: "https://tenote.test", cookie: `__Host-tenote-session=${token}; __Host-tenote-csrf=${csrf}`, "x-csrf-token": csrf, "content-type": "application/json" };
+    const ownStatuses = await handler(new Request("https://tenote.test/api/articles?statuses=1", { headers }));
+    assert.deepEqual(await ownStatuses.json(), { publishedIds: [] });
     const post = (path: string, body: object, h = headers) => handler(new Request(`https://tenote.test${path}`, { method: "POST", headers: h, body: JSON.stringify(body) }));
     assert.equal((await post("/api/articles", { action: "publish", id: "alice-doc", version: "3", tags: ["タグ"] })).status, 200);
     const publiclyVisible = await (await get("/api/articles?id=alice-doc")).json();

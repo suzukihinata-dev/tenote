@@ -9,10 +9,10 @@ test("認証先未設定の起動は端末内モードで文書を作成・再�
     await page.locator('[data-view-button="account"]').click();
     await page.getByText(/ログインせず、この端末のブラウザー内に保存して利用しています/).waitFor();
     await page.locator('[data-view-button="documents"]').click();
-    await page.getByRole("button", { name: "新しい文書" }).waitFor();
+    await page.getByRole("button", { name: "新規作成" }).waitFor();
     strictEqual(await page.locator("[data-documents]").isHidden(), false);
 
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     await page.getByLabel("タイトル").fill("端末内の確認文書");
     await page.getByLabel("本文").fill("このブラウザーに保存");
     await page.getByRole("button", { name: "保存", exact: true }).click();

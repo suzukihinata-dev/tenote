@@ -29,7 +29,7 @@ export function createPublicationHttpHandler(deps: { publications: Repository; s
     if ((request.method === "POST" && caller !== deps.origin) || (caller && caller !== deps.origin) ||
       (request.method === "POST" && !hasValidCsrf(request))) return json(403, { error: "操作できません" });
     try {
-      if (url.pathname === "/api/articles" && request.method === "GET" && !url.searchParams.has("status")) {
+      if (url.pathname === "/api/articles" && request.method === "GET" && !url.searchParams.has("status") && !url.searchParams.has("statuses")) {
         const keys = [...url.searchParams.keys()];
         if (keys.some(key => !["id", "q", "tag", "cursor", "tags"].includes(key)) || new Set(keys).size !== keys.length) return json(400, { error: "検索条件を確認してください" });
         if (url.searchParams.has("id")) {
@@ -51,6 +51,9 @@ export function createPublicationHttpHandler(deps: { publications: Repository; s
       if (!session || typeof session.userId !== "string" || !session.userId) return json(401, { error: "ログインしてください" });
       if (request.method === "GET") {
         if (url.pathname === "/api/profile" && !url.search) return json(200, { profile: await deps.publications.profile(session.userId) });
+        if (url.pathname === "/api/articles" && [...url.searchParams.keys()].length === 1 && url.searchParams.get("statuses") === "1") {
+          return json(200, { publishedIds: await deps.publications.publishedIds(session.userId) });
+        }
         if (url.pathname === "/api/articles" && [...url.searchParams.keys()].length === 1 && url.searchParams.get("status")) {
           const result = await deps.publications.status(session.userId, url.searchParams.get("status")!);
           return result ? json(200, result) : json(404, { error: "文書が見つかりません" });
