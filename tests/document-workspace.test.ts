@@ -387,3 +387,40 @@ test("ショートカットで保存し、未保存の変更がある間は閉�
   workspace.destroy();
   await window.happyDOM.close();
 });
+
+test("記事一覧と編集を分け、公開状態と未保存内容を扱う", async () => {
+  const window = new Window();
+  const root = window.document.createElement("main"); window.document.body.append(root);
+  const repo = new MemoryDocumentRepository();
+  const date = "2026-01-01T00:00:00.000Z";
+  await repo.save({ id: "public", title: "公開記事", text: "公開", spans: [], updatedAt: date });
+  await repo.save({ id: "draft", title: "下書き記事", text: "下書き", spans: [], updatedAt: date });
+  let current: TenoteDocument | null = null;
+  let change: ((document: TenoteDocument) => void) | null = null;
+  let allowDiscard = false;
+  let statusFails = false;
+  const workspace = new DocumentWorkspace(root as unknown as HTMLElement, repo, {
+    createId: () => "new", now: () => date, confirmDiscard: () => allowDiscard, focusMode: true,
+    loadPublishedIds: async () => { if (statusFails) throw new Error("offline"); return ["public"]; },
+    mountEditor(_root, state, onChange) {
+      current = state.document; change = onChange;
+      return { update(next) { current = next.document; }, destroy() { current = null; } };
+    },
+  });
+  const button = (name: string) => Array.from(root.querySelectorAll("button")).find(item => item.textContent === name)!;
+  await workspace.refresh();
+  const rows = Array.from(root.querySelectorAll(".document-list__items li"));
+  strictEqual(rows.find(row => row.textContent?.includes("公開記事"))?.querySelector(".document-list__state")?.textContent, "公開中");
+  strictEqual(rows.find(row => row.textContent?.includes("下書き記事"))?.querySelector(".document-list__state")?.textContent, "下書き");
+  button("下書き記事").click(); await delay();
+  strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), true);
+  change!({ ...current!, text: "未保存の編集" });
+  button("← 記事一覧へ戻る").click();
+  strictEqual(current!.text, "未保存の編集");
+  allowDiscard = true; button("← 記事一覧へ戻る").click(); await delay();
+  strictEqual(current, null);
+  strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), false);
+  statusFails = true; await workspace.refresh();
+  strictEqual(root.textContent?.includes("公開状態を確認できません"), true);
+  workspace.destroy(); await window.happyDOM.close();
+});

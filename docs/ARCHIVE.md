@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-060 記事一覧とエディターを二段階に分ける @suzukihinata-dev ([#136](https://github.com/suzukihinata-dev/tenote/issues/136))
+  - 公開中・下書きの一覧と編集画面を分け、未保存の確認を追加。画面の狭い幅、公開・下書き・既存共有、所有者以外からの状態取得拒否を試験。実際の OS 日本語入力と本番での投稿操作は未確認。
+
 - [x] R1-047 公開記事・プロフィール・画面遷移の仕様を決定する @suzukihinata-dev ([#119](https://github.com/suzukihinata-dev/tenote/issues/119))
 - [x] R1-048 公開記事の保存と公開状態を実装する @suzukihinata-dev ([#120](https://github.com/suzukihinata-dev/tenote/issues/120))
 - [x] R1-049 公開記事の一覧・詳細 API を実装する @suzukihinata-dev ([#121](https://github.com/suzukihinata-dev/tenote/issues/121))

@@ -158,7 +158,10 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     else if (["#documents", "#attributes", "#recovery", "#account", "#sharing"].includes(value)) navigate(value.slice(1) as View, undefined, false);
     else navigate("feed", undefined, false);
   };
-  for (const button of navButtons) button.addEventListener("click", () => navigate(button.dataset.viewButton as View));
+  for (const button of navButtons) button.addEventListener("click", () => {
+    if (button.dataset.viewButton === "documents" && options.focusMode !== false && workspace && !workspace.showList()) return;
+    navigate(button.dataset.viewButton as View);
+  });
   searchForm.addEventListener("submit", event => { event.preventDefault(); const input = searchForm.querySelector<HTMLInputElement>("input")!; navigate("feed"); feed.search(input.value); });
   win?.addEventListener("popstate", route);
   route();
@@ -203,6 +206,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       confirmDiscard,
       headingLevel: "h3",
       focusMode: options.focusMode !== false,
+      ...(publications ? { loadPublishedIds: () => publications.publishedIds() } : {}),
       ...(options.httpTransport ? { storageExplanation: options.storageExplanation ?? "HTTP APIを使う保存画面です。保存先と認証の運用を確認してください。テキスト書き出しでは本文のみを保存します。" } : {}),
       recoveryAvailable: Boolean(options.httpTransport),
       ...(options.httpTransport ? { onShare: (document: TenoteDocument) => {

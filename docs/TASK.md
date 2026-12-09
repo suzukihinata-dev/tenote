@@ -20,8 +20,6 @@
 
 ## タスク
 
-- [ ] R1-060 記事一覧とエディターを二段階に分ける @suzukihinata-dev ([#136](https://github.com/suzukihinata-dev/tenote/issues/136))
-  - 公開状態が分かる一覧、新規作成・編集、未保存の確認付きで一覧に戻る操作を実装する。
 
 - [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
   - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
