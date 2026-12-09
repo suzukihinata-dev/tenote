@@ -20,9 +20,6 @@
 
 ## タスク
 
-- [ ] R1-046 ヘッダーの紹介文を削除する @suzukihinata-dev ([#115](https://github.com/suzukihinata-dev/tenote/issues/115))
-  - 指定された2つの文章を削除し、ロゴと機能切り替えを維持する。
-
 - [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
   - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
 

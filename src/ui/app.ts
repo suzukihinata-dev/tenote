@@ -38,8 +38,6 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       <header class="app-header">
         <p class="app-kicker">YOUR WORDS, YOUR PACE</p>
         <h1>tenote</h1>
-        <p class="app-description">書く時間を、あとから振り返る。</p>
-        <p class="app-intro">入力の速さや貼り付けた部分を色で見ながら、あなたの言葉を残せます。</p>
         <nav class="app-nav" aria-label="機能の切り替え">
           <button type="button" data-view-button="documents">文書</button>
           <button type="button" data-view-button="attributes">入力の特徴</button>
