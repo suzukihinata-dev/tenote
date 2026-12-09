@@ -13,8 +13,6 @@ body { margin: 0; }
 .app-kicker { margin: 0 0 .5rem; color: #527465; font-size: .72rem; font-weight: 700; letter-spacing: .17em; }
 .app-header h1 { margin: 0; font-size: clamp(3rem, 8vw, 5rem); line-height: 1; letter-spacing: -.06em; }
 .app-header h1::after { content: "."; color: #bd714f; }
-.app-description { margin: 1.1rem 0 .2rem; font-size: clamp(1.1rem, 2.5vw, 1.4rem); font-weight: 700; }
-.app-intro { margin: 0; color: #53665c; }
 .app-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; }
 .app-nav button { background: transparent; border-color: transparent; font-weight: 650; }
 .app-nav button[aria-current="page"] { background: #345f4b; border-color: #345f4b; color: white; }

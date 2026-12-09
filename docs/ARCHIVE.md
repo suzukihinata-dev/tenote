@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-046 ヘッダーの紹介文を削除する @suzukihinata-dev ([#115](https://github.com/suzukihinata-dev/tenote/issues/115))
+  - 指定された2つの紹介文と不要なスタイルを削除。ビルドと画面切り替えのブラウザー自動テストに成功。
+
 - [x] R1-045 main マージ後の手動本番反映手順を記録する @suzukihinata-dev ([#110](https://github.com/suzukihinata-dev/tenote/issues/110))
   - AGENTS.md と CLAUDE.md に手動デプロイ手順を記載。main の fe587fd を Vercel 側のソースビルドで本番反映し、公開された画面の切り替えコードと認証セッション API の HTTP 200 を確認。実際のログイン・保存操作と画面の目視確認は未実施。
 
