@@ -37,6 +37,7 @@ export async function openApp(t, { permissions = [] } = {}) {
         document.body.replaceChildren(document.createElement("div"));
         window.time = 1000;
         mountApp(document.querySelector("div"), {
+          focusMode: false,
           auth: {
             currentUser: async () => ({ email: "test@example.invalid" }),
             signIn: async () => {}, signUp: async () => {}, signOut: async () => {},
@@ -45,7 +46,9 @@ export async function openApp(t, { permissions = [] } = {}) {
           ...(options.controlledClock ? { now: () => window.time } : {}),
         });
       }, options);
+      await target.getByRole("button", { name: "記事を書く", exact: true }).click();
       await target.getByRole("button", { name: "新しい文書" }).waitFor();
+      await target.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     };
     /** フォーカス位置を、画面に示された名前で読む。 */
     const focused = () => page.evaluate(() => {

@@ -38,10 +38,12 @@ test("実ブラウザで認証画面と SDK を模擬サービスに接続する
       return route.fulfill({ status: 404, headers, json: { error: "unknown endpoint" } });
     });
     await page.goto(origin);
+    await page.getByRole("button", { name: "アカウント", exact: true }).click();
     await page.getByText("ログインしてください。").waitFor();
     await page.getByLabel("メールアドレス").fill("test@example.org");
     await page.getByLabel("パスワード").fill("test-password");
     await page.getByRole("button", { name: "ログイン", exact: true }).click();
+    await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByRole("button", { name: "新しい文書" }).waitFor();
     await page.locator('[data-view-button="account"]').click();
     await page.getByText(/test@example.org でログイン中/).waitFor();

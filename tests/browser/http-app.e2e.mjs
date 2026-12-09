@@ -75,13 +75,15 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
           set("fake-docs", docs);
           return input.action === "delete" || input.action === "restore" ? response({ version: docs[id].version }) : response({ document: docs[id].document, version: docs[id].version }, input.action === "create" ? 201 : 200);
         };
-        mountApp(document.querySelector("div"), { httpTransport: transport });
+        mountApp(document.querySelector("div"), { httpTransport: transport, focusMode: false });
       });
     };
     const login = async name => {
+      await page.getByRole("button", { name: "アカウント", exact: true }).click();
       await page.locator('input[autocomplete="username"]').fill(name);
       await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("password");
       await page.getByRole("button", { name: "ログイン", exact: true }).click();
+      await page.getByRole("button", { name: "記事を書く", exact: true }).click();
       await page.getByRole("button", { name: "新しい文書" }).waitFor();
     };
     await mount();

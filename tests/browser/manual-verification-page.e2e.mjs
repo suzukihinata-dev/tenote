@@ -31,6 +31,7 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
 
     // 記録は空から始まり、読み込みを記す。
     deepStrictEqual((await entries()).map((entry) => entry.kind), ["load"]);
+    await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByRole("button", { name: "新しい文書" }).click();
     const field = page.getByLabel("本文");
     await field.focus();

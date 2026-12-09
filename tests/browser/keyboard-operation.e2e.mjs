@@ -22,7 +22,11 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "body");
 
     // Tab で「新しい文書」へ移動し、Enter で作る。作成直後に本文へフォーカスが移り、そのまま入力できる。
-    await tab("文書");
+    await page.getByLabel("記事検索").focus();
+    strictEqual(await focused(), "記事検索");
+    await tab("検索");
+    await tab("フィード");
+    await tab("記事を書く");
     await tab("入力の特徴");
     await tab("アカウント");
     await tab("新しい文書");
@@ -136,6 +140,8 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "メールアドレス");
 
     // ログインすると、一覧が揃った後に「新しい文書」へフォーカスが移る。
+    await page.getByRole("button", { name: "記事を書く", exact: true }).click();
+    await page.getByLabel("メールアドレス").focus();
     await page.keyboard.type("test@example.invalid");
     await tab("パスワード");
     await page.keyboard.type("test-password");

@@ -7,6 +7,22 @@ import type { CheckedSaveResult } from "../src/core/checked-document-repository.
 
 const document: TenoteDocument = { id: "1", title: "題", text: "文", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
 
+test("保存で得た版を公開操作に渡し、その後の編集でも維持する", async () => {
+  class Versioned extends MemoryDocumentRepository {
+    override async saveIfUnchanged(doc: TenoteDocument): Promise<CheckedSaveResult> {
+      return { ok: true, value: { ...doc, storageVersion: "0" } };
+    }
+  }
+  const session = new DocumentSession(new Versioned());
+  session.setDocument(document, true);
+  await session.save();
+  strictEqual(session.snapshot().document?.storageVersion, "0");
+  session.update({ ...document, text: "変更" });
+  strictEqual(session.snapshot().document?.storageVersion, "0");
+  session.markDeleted(document.id);
+  strictEqual(session.snapshot().document?.storageVersion, undefined);
+});
+
 test("保存失敗は未保存のまま通知し、再試行できる", async () => {
   class FailOnce extends MemoryDocumentRepository {
     failed = false;
