@@ -39,6 +39,7 @@ export class DocumentSession {
   markDeleted(id: string): void {
     if (this.state.document?.id !== id) return;
     this.baseline = null;
+    delete this.state.document.storageVersion;
     this.state.isDirty = true;
     this.state.saveStatus = "idle";
   }
@@ -48,7 +49,9 @@ export class DocumentSession {
       throw new Error("現在開いている文書を更新してください");
     }
     this.revision++;
+    const version = this.state.document.storageVersion;
     this.state.document = cloneDocument(document);
+    if (version !== undefined) this.state.document.storageVersion = version;
     this.state.isDirty = true;
     if (!this.saving) this.state.saveStatus = "idle";
   }
@@ -69,7 +72,10 @@ export class DocumentSession {
       this.saving = false;
     }
     if (this.sessionId === sessionId) {
-      if (result.ok) this.baseline = cloneDocument(result.value);
+      if (result.ok) {
+        this.baseline = cloneDocument(result.value);
+        if (this.state.document && result.value.storageVersion !== undefined) this.state.document.storageVersion = result.value.storageVersion;
+      }
       this.state.saveStatus = result.ok ? (this.revision === revision ? "saved" : "idle") : "error";
       if (result.ok && this.revision === revision) this.state.isDirty = false;
       else this.state.isDirty = true;

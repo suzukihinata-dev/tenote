@@ -18,6 +18,8 @@ export interface WorkspaceEditorTools {
   controls: HTMLElement;
   /** 編集画面の保存可否が変わったときに呼ぶ。文書管理が保存ボタンの状態を更新する。 */
   saveabilityChanged(): void;
+  /** 保存・削除などの操作中は公開操作を始めない。 */
+  isBusy(): boolean;
 }
 
 export interface DocumentWorkspaceOptions {
@@ -31,6 +33,8 @@ export interface DocumentWorkspaceOptions {
   storageExplanation?: string;
   recoveryAvailable?: boolean;
   onShare?(document: TenoteDocument): void;
+  /** 編集中は文書一覧を折りたたみ、本文に集中できるようにする。 */
+  focusMode?: boolean;
 }
 
 /** 保存先・文書一覧・編集画面を結び、未保存の変更と操作結果を管理する。 */
@@ -44,6 +48,7 @@ export class DocumentWorkspace {
   private readonly status: HTMLElement;
   private readonly retryList: HTMLButtonElement;
   private readonly list: DocumentList;
+  private readonly listDisclosure: HTMLDetailsElement | null;
   private editor: WorkspaceEditor | null = null;
   private saveShortcut: ((event: KeyboardEvent) => void) | null = null;
   private loading = false;
@@ -82,7 +87,13 @@ export class DocumentWorkspace {
     this.retryList.textContent = "一覧の読み込みを再試行";
     this.retryList.hidden = true;
     this.retryList.addEventListener("click", () => { void this.refresh(); });
-    root.replaceChildren(explanation, this.listRoot, this.editorArea, this.status, this.retryList);
+    this.listDisclosure = options.focusMode ? dom.createElement("details") : null;
+    if (this.listDisclosure) {
+      const summary = dom.createElement("summary"); summary.textContent = "記事一覧";
+      this.listDisclosure.className = "workspace-list-disclosure"; this.listDisclosure.open = true;
+      this.listDisclosure.append(summary, this.listRoot);
+    }
+    root.replaceChildren(explanation, this.listDisclosure ?? this.listRoot, this.editorArea, this.status, this.retryList);
     this.list = new DocumentList(this.listRoot, {
       onCreate: () => { void this.create(); },
       onOpen: (id) => { void this.open(id); },
@@ -132,6 +143,7 @@ export class DocumentWorkspace {
     this.editor = null;
     this.editorArea.replaceChildren();
     this.editorArea.hidden = true;
+    if (this.listDisclosure) this.listDisclosure.open = true;
     if (this.saveShortcut !== null) {
       this.editorArea.removeEventListener("keydown", this.saveShortcut);
       this.saveShortcut = null;
@@ -203,6 +215,7 @@ export class DocumentWorkspace {
     this.editor?.destroy();
     this.editorArea.replaceChildren();
     this.editorArea.hidden = false;
+    if (this.listDisclosure) this.listDisclosure.open = false;
     const dom = this.root.ownerDocument;
     const editorRoot = dom.createElement("div");
     const controls = dom.createElement("div");
@@ -240,6 +253,7 @@ export class DocumentWorkspace {
     }, {
       controls,
       saveabilityChanged: () => { if (generation === this.editorGeneration) this.updateEditorState(); },
+      isBusy: () => this.saving || this.deleting || this.loading,
     });
     this.status.textContent = "";
     this.updateEditorState();
