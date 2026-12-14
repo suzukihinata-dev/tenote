@@ -46,6 +46,7 @@ test("実ブラウザで認証画面と SDK を模擬サービスに接続する
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByRole("button", { name: "新規作成" }).waitFor();
     await page.locator('[data-view-button="account"]').click();
+    await page.locator('[data-account-item="account"]').click();
     await page.getByText(/test@example.org でログイン中/).waitFor();
     strictEqual(await page.getByLabel("パスワード").inputValue(), "");
     failingEndpoint = "/sign-out";

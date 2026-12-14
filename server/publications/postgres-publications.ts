@@ -1,4 +1,5 @@
 import type { ArticleCard, ArticlePage, PublicArticle, PublicProfile } from "../../src/contracts/publication.ts";
+import { createExcerpt } from "../../src/core/excerpt.ts";
 import { isDocument } from "../../src/core/validate-document.ts";
 import { normalizeTags, validPublicProfile } from "../../src/core/publication-validation.ts";
 
@@ -9,23 +10,31 @@ const validVersion = (value: unknown): value is string => typeof value === "stri
 const fields = `a.document_id AS id, a.title, a.text_body, a.spans, a.tags,
   COALESCE(NULLIF(p.display_name, ''), 'tenoteユーザー') AS author, COALESCE(p.bio, '') AS author_bio,
   to_char(a.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS published_at`;
-const cardFields = `a.document_id AS id, a.title, left(a.text_body, 1000) AS excerpt_source, a.tags,
+const cardFields = `a.document_id AS id, a.title, left(a.text_body, 1001) AS excerpt_source, a.tags,
   COALESCE(NULLIF(p.display_name, ''), 'tenoteユーザー') AS author,
   to_char(a.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS published_at`;
+/** 先頭 1001 文字までの本文から抜粋を作る。1000 文字を超えていたら 1000 文字で切り、途中で切ったことを反映する。 */
+function excerptOf(head: string): string {
+  const chars = Array.from(head).slice(0, 1001);
+  const cut = chars.length > 1000;
+  return createExcerpt(cut ? chars.slice(0, 1000).join("") : chars.join(""), { truncatedSource: cut });
+}
 function article(row: Row): PublicArticle {
   const document = { id: row.id, title: row.title, text: row.text_body, spans: row.spans, updatedAt: row.published_at };
   const tags = normalizeTags(row.tags);
   if (!isDocument(document) || !tags || !Array.isArray(row.tags) || tags.length !== row.tags.length ||
     typeof row.author !== "string" || !row.author || typeof row.author_bio !== "string" || typeof row.published_at !== "string") throw new Error("公開記事が不正です");
+  // 抜粋は先頭 1001 文字だけから作る（一覧と同じ）。全文を字句解析すると巨大な記事で遅く、深い入れ子で失敗する。
   return { id: document.id, title: document.title, text: document.text, spans: document.spans,
-    excerpt: Array.from(document.text.replace(/\s+/gu, " ").trim()).slice(0, 140).join(""), author: row.author, authorBio: row.author_bio, tags, publishedAt: row.published_at };
+    excerpt: excerptOf(document.text.slice(0, 4004)), author: row.author, authorBio: row.author_bio, tags, publishedAt: row.published_at };
 }
 function card(row: Row): ArticleCard {
   const tags = normalizeTags(row.tags);
   if (!validId(row.id) || typeof row.title !== "string" || typeof row.excerpt_source !== "string" ||
     typeof row.author !== "string" || !row.author || typeof row.published_at !== "string" || !Number.isFinite(Date.parse(row.published_at)) ||
     !tags || !Array.isArray(row.tags) || tags.length !== row.tags.length) throw new Error("公開記事が不正です");
-  return { id: row.id, title: row.title, excerpt: Array.from(row.excerpt_source.replace(/\s+/gu, " ").trim()).slice(0, 140).join(""),
+  // 一覧は先頭 1001 文字だけ読む。
+  return { id: row.id, title: row.title, excerpt: excerptOf(row.excerpt_source),
     author: row.author, tags, publishedAt: row.published_at };
 }
 /** 公開内容は保存済み版の写し。所有者と版を SQL 内で確認する。 */

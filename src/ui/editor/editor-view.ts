@@ -2,7 +2,9 @@ import type { SpeedBand } from "../../contracts/document.ts";
 import type { EditorViewProps } from "../../contracts/editor.ts";
 import { getConfirmedReplacement, type ConfirmedReplacement } from "./observed-edit.ts";
 import { getAttributeSegments } from "./attribute-view.ts";
-import { findAttributeCategory } from "./attribute-style.ts";
+import { ATTRIBUTE_TEXT_COLOR, attributeToneClass, findAttributeCategory } from "./attribute-style.ts";
+import { createAttributeToggle } from "./attribute-toggle.ts";
+import type { AttributeColorStorage } from "./attribute-preference.ts";
 import { createTextExportButton } from "./text-export.ts";
 import { createCompositionSpeedTracker, isCompositionCharacterKey } from "../../core/input-speed.ts";
 
@@ -22,7 +24,12 @@ export interface EditorObservation {
 export interface EditorViewOptions {
   now?: () => number;
   onObservedEdit?(observation: EditorObservation): void;
+  /** 入力の色の切り替えの保存先。省略すると localStorage。 */
+  attributeColorStorage?: AttributeColorStorage | null;
 }
+
+/** 本文欄とラベルを結ぶ ID。同じ画面に複数の編集画面があっても重ならないようにする。 */
+let editorCount = 0;
 
 /** 本文の入力欄。保存や文書の生成は呼び出し側が担当する。 */
 export function createEditorView(initialProps: EditorViewProps, options: EditorViewOptions = {}): {
@@ -48,14 +55,19 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   const textarea = document.createElement("textarea");
   const textSurface = document.createElement("span");
   const colorLayer = document.createElement("span");
+  // ラベルは入力の色の切り替えと同じ行に置く。切り替えのボタンをラベルの中に入れると、
+  // ラベルを押したときにボタンが押されてしまうため、本文欄とは ID で結ぶ。
+  textarea.id = `tenote-body-${++editorCount}`;
+  label.htmlFor = textarea.id;
   label.textContent = "本文";
   textarea.setAttribute("aria-label", "本文");
   textarea.rows = 15;
-  // ラベルを入力欄の上に置く。インラインのままだと後続のボタンが入力欄に重なる。
-  label.style.display = "grid";
-  label.style.gap = ".25rem";
+  textSurface.className = "editor-text-surface";
   textSurface.style.position = "relative";
   textSurface.style.display = "block";
+  // 本文欄をブロックにして、下に行の余白を作らない。余白があると色の層（枠いっぱいに重ねる）が本文欄より高くなり、
+  // 長い本文を最後までスクロールしたときに色の層だけ手前で止まり、色の文字とカーソルがずれる。
+  textarea.style.display = "block";
   textarea.style.width = "100%";
   textarea.style.boxSizing = "border-box";
   textarea.style.font = "inherit";
@@ -77,17 +89,34 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   colorLayer.style.padding = "2px";
   colorLayer.style.lineHeight = "normal";
   colorLayer.style.tabSize = "8";
-  colorLayer.style.color = "#1c2630";
+  // 色を付けない文字（速度や入力元を測れなかった文字）と貼り付けの文字は、本文の色で描く。
+  colorLayer.style.color = ATTRIBUTE_TEXT_COLOR;
   colorLayer.style.border = "1px solid transparent";
   colorLayer.style.boxSizing = "border-box";
   colorLayer.style.zIndex = "0";
   textSurface.append(colorLayer, textarea);
-  label.append(textSurface);
+  /** 単色では色の層を隠し、本文欄の文字を通常の色で見せる。本文欄の値・選択範囲・変換中の文字には触れない。 */
+  const applyColorMode = (on: boolean): void => {
+    textarea.style.color = on ? "transparent" : ATTRIBUTE_TEXT_COLOR;
+    textarea.style.webkitTextFillColor = on ? "transparent" : ATTRIBUTE_TEXT_COLOR;
+    colorLayer.style.visibility = on ? "visible" : "hidden";
+  };
+  // 本文欄の右上（「本文」のラベルと同じ行の右側）に、入力の色の切り替えを置く。本文の下には範囲の一覧を出さない。
+  // 読み上げの名前は既定の「入力の色」のままにし、同じ画面のプレビューの切り替えには別の名前を付けて区別する
+  // （src/ui/app.ts）。本文欄の名前「本文」を他の部品の名前に含めると、音声での操作で「本文」が本文欄に決まらなくなる。
+  const toggle = createAttributeToggle({
+    context: "editor", target: textSurface, lead: label,
+    source: () => props.state.document ?? { text: "", spans: [] },
+    onChange: applyColorMode,
+    ...(options.attributeColorStorage !== undefined ? { storage: options.attributeColorStorage } : {}),
+  });
+  applyColorMode(toggle.isOn());
   const saveButton = document.createElement("button");
   saveButton.type = "button";
+  saveButton.dataset.editorSave = "";
   saveButton.textContent = "保存";
   const exportButton = createTextExportButton(initialProps.state.document);
-  element.append(label, saveButton, exportButton.element);
+  element.append(toggle.element, textSurface, saveButton, exportButton.element);
 
   const onBeforeInput = (event: InputEvent): void => {
     pending = textarea.value === reflectedText ? {
@@ -182,9 +211,11 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
         colorLayer.style[property] = mirrorStyle[property];
       }
     }
+    // 色は CSS のクラスで付け、祖先（本文欄の枠）の data-attribute-colors が "on" のときだけ見せる。
+    // 貼り付けは色の層の背景のハイライトと下線で示す。本文欄は透明なので透けて見える。
     for (const segment of getAttributeSegments(documentData)) {
       const text = document.createElement("span");
-      text.style.color = findAttributeCategory(segment.kind, segment.speed).color;
+      text.className = attributeToneClass(findAttributeCategory(segment.kind, segment.speed).tone);
       text.textContent = segment.text;
       colorLayer.append(text);
     }
@@ -212,6 +243,8 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
     compositionSpeed = "unknown";
     exportButton.update(currentDocument);
     renderColorLayer(currentDocument);
+    // 「詳しく」が開いている間だけ、範囲ごとの表示を編集に合わせる（変わった範囲の項目だけを差し替え、スクロール位置を保つ）。
+    toggle.refresh();
     textarea.disabled = currentDocument === null;
     saveButton.disabled = currentDocument === null || props.state.saveStatus === "saving";
     const text = currentDocument?.text ?? "";
@@ -245,6 +278,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
       textarea.removeEventListener("scroll", syncColorLayerScroll);
       saveButton.removeEventListener("click", onSave);
       exportButton.destroy();
+      toggle.destroy();
       element.remove();
     },
   };

@@ -1,11 +1,12 @@
 import type { ArticleCard } from "../../contracts/publication.ts";
 import { HttpPublications } from "../../infrastructure/http-publications.ts";
+import { articleEmoji } from "./article-emoji.ts";
 
 /** 公開記事だけを表示する。応答が前後しても古い条件を上書きしない。 */
-export function mountFeed(root: HTMLElement, service: HttpPublications | null, openArticle: (id: string) => void) {
+export function mountFeed(root: HTMLElement, service: HttpPublications | null, openArticle: (id: string) => void, clearSearch: () => void = () => {}, onFilterChange: () => void = () => {}) {
   const doc = root.ownerDocument;
-  root.innerHTML = `<div class="feed-layout"><aside class="feed-sidebar" aria-label="トピック"><h2>トピック</h2><p>タグから記事を探す</p><div data-feed-tags></div></aside>
-    <section class="feed-content" aria-labelledby="feed-title"><div class="feed-heading"><div><p class="eyebrow">DISCOVER STORIES</p><h2 id="feed-title">みんなの記事</h2></div></div><p data-feed-status role="status"></p><div class="article-grid" data-feed-cards></div><button type="button" data-feed-more hidden>もっと見る</button></section></div>`;
+  root.innerHTML = `<div class="feed-layout"><aside class="feed-sidebar" aria-label="タグ"><h2>タグ</h2><p>タグから記事を探す</p><div data-feed-tags></div></aside>
+    <section class="feed-content" aria-labelledby="feed-title"><div class="feed-heading"><h2 id="feed-title">みんなの記事</h2></div><p data-feed-status role="status"></p><div class="article-grid" data-feed-cards></div><button type="button" data-feed-more hidden>もっと見る</button></section></div>`;
   const tagsRoot = root.querySelector<HTMLElement>("[data-feed-tags]")!;
   const status = root.querySelector<HTMLElement>("[data-feed-status]")!;
   const cards = root.querySelector<HTMLElement>("[data-feed-cards]")!;
@@ -15,15 +16,35 @@ export function mountFeed(root: HTMLElement, service: HttpPublications | null, o
   const button = (name: string, callback: () => void): HTMLButtonElement => {
     const item = doc.createElement("button"); item.type = "button"; item.textContent = name; item.addEventListener("click", callback); return item;
   };
+  /** タグ名（空は「すべての記事」）を押せる印つきのボタンにする。選択中かどうかは syncPressed で反映する。 */
+  const tagButton = (label: string, name: string): HTMLButtonElement => {
+    const item = button(label, () => { tag = name; q = ""; clearSearch(); void refresh(); });
+    item.dataset.tagValue = name; item.setAttribute("aria-pressed", String(tag === name && q === "")); return item;
+  };
+  function syncPressed(): void {
+    for (const item of root.querySelectorAll<HTMLButtonElement>("button[data-tag-value]")) item.setAttribute("aria-pressed", String(item.dataset.tagValue === tag && q === ""));
+  }
   function addCard(article: ArticleCard): void {
     const card = doc.createElement("article"); card.className = "article-card";
-    const heading = doc.createElement("h3"); const link = button(article.title.trim() || "無題の記事", () => openArticle(article.id)); link.className = "article-card__title"; heading.append(link);
+    // サムネイル（装飾）。絵文字は記事 ID から決まるので、読み込むたびに変わらない。
+    const { emoji, background } = articleEmoji(article.id);
+    const thumb = doc.createElement("div"); thumb.className = "article-card__thumb"; thumb.setAttribute("aria-hidden", "true"); thumb.style.background = background; thumb.textContent = emoji;
+    // タイトルのリンクを ::after でカード全体に広げる（stretched link）。
+    const heading = doc.createElement("h3"); const link = doc.createElement("a"); link.className = "article-card__link";
+    link.href = `#article=${encodeURIComponent(article.id)}`; link.textContent = article.title.trim() || "無題の記事";
+    // 修飾キーなし・左ボタンだけ画面遷移にする。Ctrl・Cmd・Shift・Alt 付きは既定の動作に任せ、新しいタブなどで開けるようにする。
+    link.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault(); openArticle(article.id);
+    });
+    heading.append(link);
     const excerpt = doc.createElement("p"); excerpt.className = "article-card__excerpt"; excerpt.textContent = article.excerpt || "本文はありません。";
     const meta = doc.createElement("p"); meta.className = "article-card__meta";
     const when = new Date(article.publishedAt); meta.textContent = `${article.author} · ${Number.isNaN(when.getTime()) ? "" : when.toLocaleDateString("ja-JP")}`;
     const labels = doc.createElement("div"); labels.className = "article-card__tags";
-    for (const name of article.tags) { const item = button(`#${name}`, () => { tag = name; q = ""; void refresh(); }); labels.append(item); }
-    card.append(meta, heading, excerpt, labels); cards.append(card);
+    for (const name of article.tags) labels.append(tagButton(`#${name}`, name));
+    const body = doc.createElement("div"); body.className = "article-card__body"; body.append(heading, excerpt, meta, labels);
+    card.append(thumb, body); cards.append(card);
   }
   async function load(append: boolean): Promise<void> {
     const current = ++revision; const page = append ? cursor ?? "" : "";
@@ -43,25 +64,33 @@ export function mountFeed(root: HTMLElement, service: HttpPublications | null, o
   }
   async function loadTags(): Promise<void> {
     const current = ++tagRevision;
-    tagsRoot.replaceChildren(button("すべての記事", () => { tag = ""; q = ""; void refresh(); }));
+    tagsRoot.replaceChildren(tagButton("すべての記事", ""));
     if (!service) return;
     const loadPage = async (cursor = "", oldButton?: HTMLButtonElement) => {
       if (oldButton) oldButton.disabled = true;
       try {
         const values = await service.tags(cursor); if (current !== tagRevision) return;
         oldButton?.remove();
-        for (const name of values.tags) tagsRoot.append(button(`#${name}`, () => { tag = name; q = ""; void refresh(); }));
-        if (values.nextCursor !== null) { const next = button("トピックをもっと見る", () => { void loadPage(values.nextCursor!, next); }); tagsRoot.append(next); }
+        for (const name of values.tags) tagsRoot.append(tagButton(`#${name}`, name));
+        if (values.nextCursor !== null) { const next = button("タグをもっと見る", () => { void loadPage(values.nextCursor!, next); }); tagsRoot.append(next); }
       } catch {
         if (current !== tagRevision) return;
-        if (oldButton) { oldButton.disabled = false; oldButton.textContent = "トピックの読み込みを再試行"; }
-        else { const note = doc.createElement("p"); note.textContent = "トピックを読み込めませんでした。"; tagsRoot.append(note, button("再試行", () => { void loadTags(); })); }
+        if (oldButton) { oldButton.disabled = false; oldButton.textContent = "タグの読み込みを再試行"; }
+        else { const note = doc.createElement("p"); note.textContent = "タグを読み込めませんでした。"; tagsRoot.append(note, button("再試行", () => { void loadTags(); })); }
       }
     };
     await loadPage();
   }
-  async function refresh(): Promise<void> { title.textContent = q ? `「${q}」の検索結果` : tag ? `#${tag} の記事` : "みんなの記事"; await load(false); }
+  async function refresh(): Promise<void> { syncPressed(); onFilterChange(); title.textContent = q ? `「${q}」の検索結果` : tag ? `#${tag} の記事` : "みんなの記事"; await load(false); }
   more.addEventListener("click", () => { void load(true); });
   void loadTags(); void refresh();
-  return { search(value: string) { q = value.trim(); tag = ""; void refresh(); }, reload() { void loadTags(); void refresh(); } };
+  return {
+    search(value: string) { q = value.trim(); tag = ""; void refresh(); },
+    reload() { void loadTags(); void refresh(); },
+    /** 記事ページのタグから、そのタグで絞り込んだ状態にする。表示の更新は、続けて reload() を呼んで行う。 */
+    setTag(name: string) { tag = name; q = ""; clearSearch(); },
+    currentTag(): string { return q === "" ? tag : ""; },
+    /** 検索中の語（検索していなければ空）。 */
+    currentQuery(): string { return q; },
+  };
 }

@@ -79,7 +79,8 @@ try {
   page = await context.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/manual-verification.html`);
   await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-  await page.getByRole("button", { name: "新規作成" }).waitFor();
+  // 手動確認ページは focusMode を使わないので、作成ボタンの名前は記事の画面と同じ「新規作成」。
+  await page.getByRole("button", { name: /^新規作成$/ }).waitFor();
   report.browser = `Google Chrome ${browser.version()}、ヘッドあり`;
 
   const frontmostPid = () => Number(osascript('tell application "System Events" to get unix id of first process whose frontmost is true'));
@@ -125,7 +126,15 @@ try {
   const colorSegments = () => page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
     color: getComputedStyle(item).color, text: item.textContent,
   })));
-  const ranges = () => page.locator("[data-attributes] ol > li").evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
+  // 本文欄の「詳しく」の範囲ごとの表示を読む。読む前に「詳しく」を開く（プログラムからの click() はフォーカスを移さないので、
+  // 本文欄の入力を妨げない）。開いている間は入力のたびに一覧が更新される。単色にすると閉じるので、エディターの色は色付きのまま使う。
+  const ranges = async () => {
+    await page.evaluate(() => {
+      const button = document.querySelector('[data-attribute-toggle="editor"] [data-attribute-details-toggle]');
+      if (button && button.getAttribute("aria-expanded") !== "true") button.click();
+    });
+    return page.locator('[data-attribute-toggle="editor"] [data-attribute-ranges] > li').evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
+  };
   const entries = () => page.evaluate(() => JSON.parse(localStorage.getItem("tenote-manual-verification-log") ?? "[]"));
   const countEvents = async (type) => (await entries()).filter(entry => entry.kind === "event" && entry.field === "本文" && entry.type === type).length;
   /**
@@ -179,7 +188,7 @@ try {
     await sleep(1000);
     result.selected = inputSource("current").split("\t")[0];
     if (index > 0) await page.getByRole("button", { name: "記録を消す" }).click();
-    await page.getByRole("button", { name: "新規作成" }).click();
+    await page.getByRole("button", { name: /^新規作成$/ }).click();
     await page.getByLabel("使用した日本語入力").selectOption({ label: ime.option });
     await sleep(600);
     await focusField();
@@ -187,7 +196,7 @@ try {
     await compose("a");
     await cancel("");
     // 一部の IME は単一文字の変換候補を Esc で閉じると本文へ確定する。
-    // 実機確認用の空文書を保つため、確定していた場合はアプリの元に戻す操作で除去する。
+    // 実機確認用の空記事を保つため、確定していた場合はアプリの元に戻す操作で除去する。
     if (await value() !== "") {
       await page.keyboard.press("Meta+z");
       await sleep(300);
@@ -219,7 +228,8 @@ try {
     result.committed = (await value()).slice(base.length);
     result.colorsAfterCommit = await colorSegments();
     assert(result.committed !== "" && !/[\n a-z]/.test(result.committed), `変換して確定した文字が入りませんでした: ${JSON.stringify(result.committed)}`);
-    const unknownColor = "rgb(75, 85, 99)";
+    // 速度を測れない文字は色を付けず、本文の色（#263832）で描く。
+    const unknownColor = "rgb(38, 56, 50)";
     const preview = result.colorsDuringComposition.find(segment => segment.text === result.composing);
     const committed = result.colorsAfterCommit.find(segment => segment.text === result.committed);
     assert(preview && preview.color === unknownColor,

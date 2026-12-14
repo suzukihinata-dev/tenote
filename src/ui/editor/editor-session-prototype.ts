@@ -3,18 +3,21 @@ import type { TenoteDocument } from "../../contracts/document.ts";
 import { EditOperationSession } from "../../core/edit-operation-session.ts";
 import { CompositionTransaction } from "../../core/composition-transaction.ts";
 import { createInputSpeedTracker } from "../../core/input-speed.ts";
-import { createAttributeView } from "./attribute-view.ts";
+import type { AttributeColorStorage } from "./attribute-preference.ts";
 import { createEditorView } from "./editor-view.ts";
 
 export interface EditorSessionOptions {
   now?: () => number;
-  /** 入力の特徴を別の画面に表示する場合の表示先。 */
-  attributeRoot?: HTMLElement;
+  /** 入力の色の切り替えの保存先。省略すると localStorage。 */
+  attributeColorStorage?: AttributeColorStorage | null;
   /** 呼び出し側が用意した保存操作など。本文と入力欄の操作の直後に置く。 */
   controls?: HTMLElement;
   /** 編集内容を反映できなくなったときに呼ぶ。呼び出し側は保存を禁じる。 */
   onRecovery?: () => void;
 }
+
+/** タイトル欄とラベルを結ぶ ID。同じ画面に複数の編集画面があっても重ならないようにする。 */
+let titleCount = 0;
 
 /**
  * 編集と履歴を結ぶ。変換中の文字は確定するまで文書に反映しない。
@@ -36,22 +39,31 @@ export function mountEditorSessionPrototype(
   const speed = createInputSpeedTracker();
   const now = options.now ?? (() => performance.now());
   const dom = root.ownerDocument;
+  // タイトル欄はラベルの外に置く（ラベルの中に入れると、ラベルの太字を引き継いで入力欄が太くなる）。
+  // ラベルの行の右には、公開中・下書きのバッジなどを差し込める場所を残す。
+  const titleBlock = dom.createElement("div");
+  titleBlock.className = "editor-title";
+  const titleRow = dom.createElement("div");
+  titleRow.className = "editor-title__row";
   const titleLabel = dom.createElement("label");
   titleLabel.textContent = "タイトル";
+  const titleBadge = dom.createElement("span");
+  titleBadge.className = "editor-title__badge";
+  titleBadge.dataset.titleBadge = "";
+  titleRow.append(titleLabel, titleBadge);
   const titleField = dom.createElement("input");
   titleField.type = "text";
+  titleField.id = `tenote-title-${++titleCount}`;
+  titleLabel.htmlFor = titleField.id;
   titleField.setAttribute("aria-label", "タイトル");
   titleField.style.font = "inherit";
   titleField.value = initial.document?.title ?? "";
-  // ラベルを入力欄の上に置く。
-  titleLabel.style.display = "grid";
-  titleLabel.style.gap = ".25rem";
-  titleLabel.append(titleField);
+  titleBlock.append(titleRow, titleField);
   const error = dom.createElement("p");
   error.setAttribute("role", "status");
-  const display = options.attributeRoot ?? dom.createElement("div");
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
-  const view = createEditorView(props(), { now, onObservedEdit(observation) {
+  const colorStorage = options.attributeColorStorage !== undefined ? { attributeColorStorage: options.attributeColorStorage } : {};
+  const view = createEditorView(props(), { now, ...colorStorage, onObservedEdit(observation) {
     if (!alive || !session) return;
     if (recovery) return;
     if (composition) {
@@ -87,21 +99,21 @@ export function mountEditorSessionPrototype(
   };
   titleField.addEventListener("input", onTitleInput);
   // タイトルは本文の上に、呼び出し側が用意した保存操作は本文と入力欄の操作の下に置き、同じ枠にまとめる。
-  view.element.prepend(titleLabel);
+  view.element.prepend(titleBlock);
   if (options.controls) view.element.append(options.controls);
-  root.replaceChildren(...(options.attributeRoot ? [view.element, error] : [view.element, error, display]));
+  root.replaceChildren(view.element, error);
 
   function render(): void {
     const current = state.document;
     // 同じ値を再代入すると入力中の変換やカーソルを妨げるため、変わったときだけ合わせる。
     if (current && titleField.value !== current.title) titleField.value = current.title;
     view.update(props());
-    display.replaceChildren(...(current ? [createAttributeView(current)] : []));
   }
   function enterRecovery(): void {
     recovery = true;
     error.textContent = "編集内容を反映できませんでした。入力欄の本文をコピーしてください。";
-    const save = view.element.querySelector<HTMLButtonElement>("button");
+    // 最初のボタンは入力の色の切り替えなので、編集画面自身の保存ボタンを名指しで止める。
+    const save = view.element.querySelector<HTMLButtonElement>("[data-editor-save]");
     if (save) save.disabled = true;
     options.onRecovery?.();
   }
@@ -217,7 +229,6 @@ export function mountEditorSessionPrototype(
       input.removeEventListener("compositionstart", onCompositionStart, true);
       input.removeEventListener("compositionend", onCompositionEnd, true);
       view.destroy();
-      display.replaceChildren();
       root.replaceChildren();
     },
   };

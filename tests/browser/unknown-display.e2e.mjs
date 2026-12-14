@@ -6,16 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { loadAppStyles, looks, readRanges } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
-// 定義済みの不明表示。速度を測れなかった直接入力・貼り付け・入力元不明は同じ灰色で、前の文字で区別する。
-const unknownColor = "rgb(75, 85, 99)";
-const range = (label, text) => ({ label, color: unknownColor, text });
-const sourceUnknown = (text) => range("入力元不明・速度：不明：", text);
-const imeUnknown = (text) => range("日本語変換・速度：不明：", text);
-const speedUnknown = (text) => range("直接入力・速度：不明：", text);
-const pasted = (text) => range("貼り付け・速度：不明：", text);
+// 定義済みの不明表示。速度や入力元を測れなかった文字は色を付けず（本文の色）、前の文字で区別する。
+// 貼り付けは速度を測らないが、ハイライトで手入力と見分けられるようにする。
+const range = (label, color, text) => ({ label, color, text });
+const sourceUnknown = (text) => range("入力元不明・速度：不明：", looks.none, text);
+const imeUnknown = (text) => range("日本語変換・速度：不明：", looks.none, text);
+const speedUnknown = (text) => range("直接入力・速度：不明：", looks.none, text);
+const pasted = (text) => range("貼り付け・速度：不明：", looks.pasted, text);
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 test("測定値や入力元を取得できない操作が、定義済みの不明表示になる", { timeout: 30000 }, async (t) => {
@@ -30,6 +31,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await loadAppStyles(page);
     const mount = (id, text, spans) => page.evaluate(async ({ id, text, spans }) => {
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       window.adapter?.destroy();
@@ -39,9 +41,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
       window.adapter = mountEditorSessionPrototype(document.querySelector("main"), { document: doc, isDirty: false, saveStatus: "idle" }, next => { window.current = next; }, () => {}, { now: () => window.time });
       await navigator.clipboard.writeText("貼付\n二行");
     }, { id, text, spans });
-    const ranges = () => page.locator("ol > li").evaluateAll(items => items.map(item => ({
-      label: item.firstElementChild.textContent, color: getComputedStyle(item.lastElementChild).color, text: item.lastElementChild.textContent,
-    })));
+    const ranges = () => readRanges(page);
     const setTime = (time) => page.evaluate(value => { window.time = value; }, time);
 
     await mount("unknown", "", []);
@@ -55,11 +55,11 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     // 対比：測れた直接入力は速度で色を変える。
     await setTime(1300);
     await page.keyboard.type("b");
-    deepStrictEqual(await ranges(), [speedUnknown("a"), { label: "直接入力・速度：普通：", color: "rgb(22, 101, 52)", text: "b" }]);
+    deepStrictEqual(await ranges(), [speedUnknown("a"), { label: "直接入力・速度：普通：", color: looks.medium, text: "b" }]);
     // 長い中断の後の入力は速度を測らない。
     await setTime(6300);
     await page.keyboard.type("c");
-    deepStrictEqual(await ranges(), [speedUnknown("a"), { label: "直接入力・速度：普通：", color: "rgb(22, 101, 52)", text: "b" }, speedUnknown("c")]);
+    deepStrictEqual(await ranges(), [speedUnknown("a"), { label: "直接入力・速度：普通：", color: looks.medium, text: "b" }, speedUnknown("c")]);
     // 貼り付けは入力元を貼り付けとして示し、速度は不明にする。
     await page.keyboard.press(`${modifier}+v`);
     deepStrictEqual((await ranges()).at(-1), pasted("貼付\n二行"));
@@ -78,7 +78,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     // キー操作と一致しない挿入は、直接入力と判定せず入力元を不明にする。
     await page.keyboard.insertText("あ");
     deepStrictEqual((await ranges()).at(-1), sourceUnknown("あ"));
-    // 変換中は文書を変えず、計測できない確定範囲は日本語変換・速度不明にする。
+    // 変換中は記事を変えず、計測できない確定範囲は日本語変換・速度不明にする。
     const protocol = await context.newCDPSession(page);
     const compose = (text) => protocol.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
     await compose("きょう");
@@ -109,7 +109,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     deepStrictEqual(await ranges(), [sourceUnknown(`${beforeUnidentified}?`)]);
     strictEqual(await page.getByRole("status").textContent(), "入力操作を特定できなかったため、入力属性を不明にしました。");
 
-    // 入力属性のない読み込み済みの文書は、推測せず全体を入力元不明として表示する。
+    // 入力属性のない読み込み済みの記事は、推測せず全体を入力元不明として表示する。
     await mount("loaded", "保存前に属性を失った本文", []);
     deepStrictEqual(await ranges(), [sourceUnknown("保存前に属性を失った本文")]);
     strictEqual(await page.getByRole("status").textContent(), "");

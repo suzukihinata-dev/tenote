@@ -16,7 +16,8 @@ try {
   const second = () => { secondCalls++; };
   const view = createEditorView(props(null, "idle", first));
   document.body.append(view.element);
-  const button = view.element.querySelector("button")!;
+  // 最初のボタンは入力の色の切り替えなので、保存ボタンを名指しで探す。
+  const button = view.element.querySelector<HTMLButtonElement>("[data-editor-save]")!;
   button.click();
   assert(button.disabled && firstCalls === 0, "disabled without document");
   view.update(props(doc, "idle", first));

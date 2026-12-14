@@ -59,12 +59,10 @@ test("偽 HTTP によるユーザー名登録・ログイン・ログアウト�
   root.querySelector("form")!.requestSubmit();
   await window.happyDOM.waitUntilComplete();
   assert.equal(password.value, "");
-  assert.match(root.textContent!, /登録手続きを受け付けました/);
-  password.value = "秘密のパスワード";
-  root.querySelector("form")!.requestSubmit();
-  await window.happyDOM.waitUntilComplete();
-  assert.equal(password.value, "");
+  // アカウントを作ったら、パスワードを入れ直さなくても、そのままログインした状態になる。
   assert.match(root.textContent!, /ログインしました/);
+  assert.equal(root.querySelector("form")!.hidden, true);
+  assert.match(root.querySelector("[data-account-user]")!.textContent!, /ログイン中のユーザー名：木村/);
   [...root.querySelectorAll("button")].find((button) => button.textContent === "ログアウト")!.click();
   await window.happyDOM.waitUntilComplete();
   assert.match(root.textContent!, /ログアウトしました/);
@@ -152,5 +150,28 @@ test("非同期処理中は二重送信を防ぐ", async () => {
   await window.happyDOM.waitUntilComplete();
   assert.equal(password.value, "");
   assert.equal(csrfCalls, 1);
+  await window.happyDOM.close();
+});
+
+test("アカウント作成後のログインに失敗したら、別のユーザー名かログインを案内してパスワードを消す", async () => {
+  const window = new Window();
+  const root = window.document.createElement("main");
+  window.document.body.append(root);
+  mountUsernameAuthPrototype(root as unknown as HTMLElement, async (path) => {
+    if (path === "/auth/session") return Response.json({ authenticated: false });
+    if (path === "/auth/csrf") return Response.json({ csrfToken: "A".repeat(43) });
+    if (path === "/auth/register") return new Response(null, { status: 202 });
+    return new Response(null, { status: 401 });
+  });
+  await window.happyDOM.waitUntilComplete();
+  root.querySelectorAll("button")[1].click();
+  root.querySelector<HTMLInputElement>('input[autocomplete="username"]')!.value = "user";
+  const password = root.querySelector<HTMLInputElement>('input[type="password"]')!;
+  password.value = "password";
+  root.querySelector("form")!.requestSubmit();
+  await window.happyDOM.waitUntilComplete();
+  assert.equal(password.value, "");
+  assert.match(root.textContent!, /アカウントを作成できませんでした。別のユーザー名を試すか、ログインしてください。/);
+  assert.equal(root.querySelector("form")!.hidden, false);
   await window.happyDOM.close();
 });

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { loadAppStyles, looks, readColorLayer, readRanges } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
@@ -20,6 +21,7 @@ test("直接入力の間隔を表示し、編集後は計測をリセットす�
     t.diagnostic("信頼されたキーボード入力と注入した単調時計で境界値を確認");
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await loadAppStyles(page);
     await page.evaluate(async () => {
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       const doc = { id: "speed", title: "", text: "", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
@@ -40,29 +42,25 @@ test("直接入力の間隔を表示し、編集後は計測をリセットす�
       { start: 4, end: 5, kind: "typed", speed: "slow" },
       { start: 5, end: 6, kind: "typed", speed: "unknown" },
     ]);
-    deepStrictEqual(await page.locator("ol > li").evaluateAll(items => items.map(item => ({
-      label: item.firstElementChild.textContent,
-      color: item.lastElementChild.style.color,
-    }))), [
-      { label: "直接入力・速度：不明：", color: "rgb(75, 85, 99)" },
-      { label: "直接入力・速度：速い：", color: "rgb(29, 78, 216)" },
-      { label: "直接入力・速度：普通：", color: "rgb(22, 101, 52)" },
-      { label: "直接入力・速度：遅い：", color: "rgb(146, 64, 14)" },
-      { label: "直接入力・速度：不明：", color: "rgb(75, 85, 99)" },
+    // 本文欄の右上の「詳しく」で、範囲ごとの区分と見た目を確かめる。速度を測れない文字は色を付けない。
+    deepStrictEqual((await readRanges(page)).map(({ label, color }) => ({ label, color })), [
+      { label: "直接入力・速度：不明：", color: looks.none },
+      { label: "直接入力・速度：速い：", color: looks.fast },
+      { label: "直接入力・速度：普通：", color: looks.medium },
+      { label: "直接入力・速度：遅い：", color: looks.slow },
+      { label: "直接入力・速度：不明：", color: looks.none },
     ]);
     await page.keyboard.press("Backspace");
     await page.evaluate(() => { window.time = 7400; });
     await page.keyboard.type("g");
     deepStrictEqual((await page.evaluate(() => window.current.spans)).at(-1),
       { start: 5, end: 6, kind: "typed", speed: "unknown" });
-    deepStrictEqual(await page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
-      color: getComputedStyle(item).color, text: item.textContent,
-    }))), [
-      { color: "rgb(75, 85, 99)", text: "a" },
-      { color: "rgb(29, 78, 216)", text: "b" },
-      { color: "rgb(22, 101, 52)", text: "cd" },
-      { color: "rgb(146, 64, 14)", text: "e" },
-      { color: "rgb(75, 85, 99)", text: "g" },
+    deepStrictEqual(await readColorLayer(page), [
+      { color: looks.none, text: "a" },
+      { color: looks.fast, text: "b" },
+      { color: looks.medium, text: "cd" },
+      { color: looks.slow, text: "e" },
+      { color: looks.none, text: "g" },
     ]);
   } finally {
     if (browser) await browser.close();

@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { loadAppStyles, looks, readColorLayer } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
-test("変換途中は文書を変更せず、確定と取消しで本文・属性を保つ", { timeout: 30000 }, async (t) => {
+test("変換途中は記事を変更せず、確定と取消しで本文・属性を保つ", { timeout: 30000 }, async (t) => {
   if (!executablePath) throw new Error("Chrome が見つかりません");
   const cacheDir = await mkdtemp(join(tmpdir(), "tenote-ime-test-"));
   const server = await createServer({ configFile: false, cacheDir, server: { host: "127.0.0.1", port: 0 } });
@@ -20,6 +21,7 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
     t.diagnostic("合成した変換イベントの確認。実際の日本語入力方式は別途検証する");
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await loadAppStyles(page);
     await page.evaluate(async () => {
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       const doc = { id: "ime", title: "", text: "前後", updatedAt: "2026-01-01T00:00:00.000Z", spans: [
@@ -44,12 +46,11 @@ test("変換途中は文書を変更せず、確定と取消しで本文・属�
       }
     });
     strictEqual(await page.evaluate(() => window.changes), 0);
-    deepStrictEqual(await page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
-      color: getComputedStyle(item).color, text: item.textContent,
-    }))), [
-      { color: "rgb(29, 78, 216)", text: "前" },
-      { color: "rgb(75, 85, 99)", text: "今日" },
-      { color: "rgb(75, 85, 99)", text: "後" },
+    // 変換中の文字は確定するまで速度を測れないため色を付けず、前後の文字は確定済みの見た目のまま描く。
+    deepStrictEqual(await readColorLayer(page), [
+      { color: looks.fast, text: "前" },
+      { color: looks.none, text: "今日" },
+      { color: looks.pasted, text: "後" },
     ]);
     await field.evaluate(el => {
       el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
@@ -92,6 +93,7 @@ test("初回と改行後の変換を、それぞれの打鍵間隔で色分け�
     t.diagnostic("trusted keydown の間隔を固定し、日本語の変換イベントは模擬");
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await loadAppStyles(page);
     await page.evaluate(async () => {
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       document.body.replaceChildren(document.createElement("main"));
@@ -117,7 +119,7 @@ test("初回と改行後の変換を、それぞれの打鍵間隔で色分け�
       element.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", isComposing: true }));
     });
     strictEqual(await page.evaluate(() => window.current.text), "");
-    strictEqual(await page.locator("[data-attribute-color-layer] > span").first().evaluate(element => getComputedStyle(element).color), "rgb(75, 85, 99)");
+    deepStrictEqual(await readColorLayer(page), [{ color: looks.none, text: "きょう" }]);
     await field.evaluate(element => element.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "きょう" })));
     await page.waitForFunction(() => window.current.text === "きょう");
     deepStrictEqual(await page.evaluate(() => window.current.spans), [{ start: 0, end: 3, kind: "ime", speed: "fast" }]);
