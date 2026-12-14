@@ -10,6 +10,8 @@ export function createTextExportButton(initial: TenoteDocument | null): {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "テキストを書き出す";
+  // 「…」のメニューへ移すときの目印。
+  button.dataset.textExport = "";
 
   function update(documentData: TenoteDocument | null): void {
     current = documentData;

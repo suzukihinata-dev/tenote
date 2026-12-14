@@ -20,12 +20,7 @@
 
 ## タスク
 
-
-- [ ] R1-044 ヘッダーから機能画面を切り替える @suzukihinata-dev ([#107](https://github.com/suzukihinata-dev/tenote/issues/107))
-  - 完了条件：文書、入力の特徴、保存・アカウントなどを切り替えられ、未保存の編集を保持し、キーボード操作を検証する。
-
-- [ ] R1-043 画面の階層と文書操作の見やすさを改善する @suzukihinata-dev ([#105](https://github.com/suzukihinata-dev/tenote/issues/105))
-  - 完了条件：画面幅に応じた表示、主操作の整理、文書の識別情報と入力表示の説明を整え、既存操作を検証する。
+デザインレビューにもとづく画面の修正（親Issue [#139](https://github.com/suzukihinata-dev/tenote/issues/139)）は、R1-061 から R1-065 を PR に積み重ねて develop へ出した（記録は `ARCHIVE.md`）。main へのマージと本番反映は利用者の確認後に行う。
 
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。

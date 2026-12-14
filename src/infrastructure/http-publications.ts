@@ -16,7 +16,7 @@ export class HttpPublications {
     const csrf = object(await (await this.transport("/auth/csrf", { method: "GET" })).json()).csrfToken;
     if (typeof csrf !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(csrf)) throw new Error("操作を確認できませんでした");
     const response = await this.transport(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
-    if (!response.ok) throw new Error(response.status === 409 ? "文書が更新されています。開き直してください。" : "操作できませんでした");
+    if (!response.ok) throw new Error(response.status === 409 ? "記事が更新されています。開き直してください。" : "操作できませんでした");
   }
   async list(q = "", tag = "", cursor = ""): Promise<ArticlePage> {
     const params = new URLSearchParams(); if (q) params.set("q", q); if (tag) params.set("tag", tag); if (cursor) params.set("cursor", cursor);

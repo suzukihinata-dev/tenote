@@ -29,8 +29,8 @@ try {
   assert(textarea.selectionStart === 2 && textarea.selectionEnd === 2, "selection survives matching update");
   view.update(props(null));
   assert(textarea.disabled && textarea.value === "", "no document disables input");
-  view.update(props({ ...documentData, text: "別文書" }));
-  assert(!textarea.disabled && textarea.value === "別文書", "switch document");
+  view.update(props({ ...documentData, text: "別記事" }));
+  assert(!textarea.disabled && textarea.value === "別記事", "switch document");
   const callCount = calls.length;
   view.destroy();
   textarea.dispatchEvent(new Event("input"));

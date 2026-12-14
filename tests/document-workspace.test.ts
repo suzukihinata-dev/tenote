@@ -10,6 +10,17 @@ import type { Result, TenoteDocument } from "../src/contracts/document.ts";
 import type { CheckedDeleteResult } from "../src/core/checked-document-repository.ts";
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10));
+/**
+ * 条件がそろうまで待つ。保存先（fake-indexeddb）の応答にかかる時間は実行環境の負荷で変わるため、
+ * 結果を確かめる前に固定の時間だけ待つと、全体の実行時にまれに失敗する。
+ */
+async function until(condition: () => boolean | Promise<boolean>, message: string, timeout = 5000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error(`次の状態になりませんでした：${message}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 test("一覧、保存、再編集、削除を保存先と結び、未保存時の切り替えを確認する", async () => {
   const window = new Window();
@@ -29,34 +40,35 @@ test("一覧、保存、再編集、削除を保存先と結び、未保存時�
     },
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
+  const listed = (name: string): boolean => Array.from(root.querySelectorAll("button")).some((item) => item.textContent === name);
   await workspace.refresh();
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, title: "一つ目", text: "文", spans: [{ start: 0, end: 1, kind: "typed", speed: "fast" }] });
-  button("新しい文書").click();
+  button("新規作成").click();
   strictEqual(current!.id, "1");
   button("保存").click();
-  await delay();
-  strictEqual(root.textContent?.includes("保存しました"), true);
-  button("新しい文書").click();
+  // 保存の完了を示した後に一覧を読み直すので、一覧に並ぶまで待つ。
+  await until(() => root.textContent?.includes("保存しました") === true && listed("一つ目"), "一つ目を保存して一覧に並べる");
+  button("新規作成").click();
   change!({ ...current!, title: "二つ目", text: "二" });
   button("保存").click();
-  await delay();
+  await until(() => listed("二つ目") && listed("一つ目"), "二つ目を保存して一覧に並べる");
   strictEqual((await repo.list()).ok, true);
   button("一つ目").click();
-  await delay();
+  await until(() => current?.id === "1", "一つ目を開く");
   strictEqual(current!.text, "文");
   strictEqual(current!.spans[0].speed, "fast");
   change!({ ...current!, text: "変更" });
+  // 破棄を確かめて断ると切り替えない。起きないことを確かめるため、ここは短く待つ。
   button("二つ目").click();
   await delay();
   strictEqual(current!.id, "1");
   allowDiscard = true;
   button("二つ目").click();
-  await delay();
-  strictEqual(current!.id, "2");
+  await until(() => current?.id === "2", "破棄を認めて二つ目を開く");
   root.querySelector<HappyButton>('[aria-label="「一つ目」を削除"]')!.click();
   button("削除する").click();
-  await delay();
+  await until(async () => !(await repo.get("1")).ok && !listed("一つ目"), "一つ目を削除して一覧から外す");
   strictEqual((await repo.get("1")).ok, false);
   strictEqual(current!.id, "2");
   await window.happyDOM.close();
@@ -66,7 +78,7 @@ test("読み込み中の編集を失わず、削除中の編集も未保存と�
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
-  const doc: TenoteDocument = { id: "1", title: "文書", text: "A", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
+  const doc: TenoteDocument = { id: "1", title: "記事", text: "A", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
   let finishGet: ((value: Result<TenoteDocument>) => void) | null = null;
   let finishDelete: ((value: CheckedDeleteResult) => void) | null = null;
   class SlowRepository extends MemoryDocumentRepository {
@@ -86,17 +98,20 @@ test("読み込み中の編集を失わず、削除中の編集も未保存と�
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
-  button("新しい文書").click();
-  button("文書").click();
+  button("新規作成").click();
+  button("記事").click();
+  // 未保存の新規記事があるので、破棄の確認（Promise）が済んでから読み込みが始まる。
+  await delay();
   change!({ ...current!, text: "読込中の変更" });
   finishGet!({ ok: true, value: doc });
   await delay();
   strictEqual(current!.text, "読込中の変更");
   strictEqual(root.textContent?.includes("切り替えませんでした"), true);
-  button("文書").click();
+  button("記事").click();
+  await delay();
   finishGet!({ ok: true, value: doc });
   await delay();
-  root.querySelector<HappyButton>('[aria-label="「文書」を削除"]')!.click();
+  root.querySelector<HappyButton>('[aria-label="「記事」を削除"]')!.click();
   button("削除する").click();
   change!({ ...current!, text: "削除中の変更" });
   finishDelete!({ ok: true, value: undefined });
@@ -106,7 +121,7 @@ test("読み込み中の編集を失わず、削除中の編集も未保存と�
   await window.happyDOM.close();
 });
 
-test("一覧取得に失敗したら再試行でき、未保存の文書がある間は画面終了を警告する", async () => {
+test("一覧取得に失敗したら再試行でき、未保存の記事がある間は画面終了を警告する", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
@@ -127,14 +142,14 @@ test("一覧取得に失敗したら再試行でき、未保存の文書があ�
   Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "一覧の読み込みを再試行")!.click();
   await delay();
   strictEqual(root.textContent?.includes("一覧を読み込めませんでした"), false);
-  Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新しい文書")!.click();
+  Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新規作成")!.click();
   strictEqual(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true })), false);
   workspace.destroy();
   strictEqual(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true })), true);
   await window.happyDOM.close();
 });
 
-test("削除前に開始した一覧取得が遅れても削除済み文書を再表示しない", async () => {
+test("削除前に開始した一覧取得が遅れても削除済み記事を再表示しない", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
@@ -170,7 +185,7 @@ test("削除中は保存を開始できず、削除中の編集は削除後に�
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
-  const doc: TenoteDocument = { id: "1", title: "文書", text: "A", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
+  const doc: TenoteDocument = { id: "1", title: "記事", text: "A", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
   let finishDelete: (() => Promise<void>) | null = null;
   class SlowDelete extends MemoryDocumentRepository {
     override async deleteIfUnchanged(expected: TenoteDocument): Promise<CheckedDeleteResult> {
@@ -193,9 +208,9 @@ test("削除中は保存を開始できず、削除中の編集は削除後に�
   });
   await workspace.refresh();
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
-  button("文書").click();
+  button("記事").click();
   await delay();
-  root.querySelector<HappyButton>('[aria-label="「文書」を削除"]')!.click();
+  root.querySelector<HappyButton>('[aria-label="「記事」を削除"]')!.click();
   button("削除する").click();
   change!({ ...current!, text: "削除中に編集" });
   strictEqual(button("保存").disabled, true);
@@ -213,7 +228,7 @@ test("削除中は保存を開始できず、削除中の編集は削除後に�
   await window.happyDOM.close();
 });
 
-test("古い編集画面から遅れて届いた変更で新しい文書を上書きしない", async () => {
+test("古い編集画面から遅れて届いた変更で新規作成を上書きしない", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
@@ -229,10 +244,12 @@ test("古い編集画面から遅れて届いた変更で新しい文書を上�
     },
   });
   await workspace.refresh();
-  const create = () => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新しい文書")!.click();
+  const create = () => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新規作成")!.click();
   create();
   const previous = current!;
   create();
+  // 未保存の新規記事の破棄の確認（Promise）が済むのを待つ。
+  await delay();
   callbacks[0]({ ...previous, text: "遅れて届いた変更" });
   strictEqual(current!.id, "2");
   strictEqual(current!.text, "");
@@ -241,11 +258,11 @@ test("古い編集画面から遅れて届いた変更で新しい文書を上�
   await window.happyDOM.close();
 });
 
-test("保存競合時に属性を含む編集を別文書として退避できる", async () => {
+test("保存競合時に属性を含む編集を別記事として退避できる", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
-  const original: TenoteDocument = { id: "1", title: "元文書", text: "元", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
+  const original: TenoteDocument = { id: "1", title: "元記事", text: "元", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
   const repo = new MemoryDocumentRepository();
   await repo.save(original);
   let current: TenoteDocument | null = null;
@@ -260,19 +277,19 @@ test("保存競合時に属性を含む編集を別文書として退避でき�
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
-  button("元文書").click();
+  button("元記事").click();
   await delay();
   change!({ ...current!, text: "編集", spans: [{ start: 0, end: 2, kind: "pasted", speed: "unknown" }] });
   await repo.save({ ...original, text: "別" });
   button("保存").click();
   await delay();
-  strictEqual(button("別の文書として保存").hidden, false);
-  button("別の文書として保存").click();
+  strictEqual(button("別の記事として保存").hidden, false);
+  button("別の記事として保存").click();
   await delay();
   const copy = await repo.get("copy-1");
   strictEqual(copy.ok && copy.value.text, "編集");
   strictEqual(copy.ok && copy.value.spans[0].kind, "pasted");
-  strictEqual(root.textContent?.includes("元文書の編集は未保存"), true);
+  strictEqual(root.textContent?.includes("元の記事の編集は未保存"), true);
   strictEqual(current!.id, original.id);
   strictEqual(current!.text, "編集");
   const savedOriginal = await repo.get(original.id);
@@ -303,7 +320,7 @@ test("編集画面が保存できなくなったら保存を禁じ、保存操�
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, text: "編集" });
   // 編集画面が配置しなければ、保存操作は編集画面の前に置かれたままになる。
   strictEqual(editorRoot!.previousElementSibling, tools!.controls);
@@ -326,7 +343,7 @@ test("編集画面が保存できなくなったら保存を禁じ、保存操�
   await window.happyDOM.close();
 });
 
-test("一覧は更新が新しい順に並べ、各文書に更新日時を示す", async () => {
+test("一覧は更新が新しい順に並べ、各記事に更新日時を示す", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
@@ -339,7 +356,7 @@ test("一覧は更新が新しい順に並べ、各文書に更新日時を示�
     mountEditor() { return { update() {}, destroy() {} }; },
   });
   await workspace.refresh();
-  deepStrictEqual(Array.from(root.querySelectorAll("ul button:not([data-delete-id])")).map((item) => item.textContent), ["新しい", "間", "古い"]);
+  deepStrictEqual(Array.from(root.querySelectorAll("ul .document-list__open")).map((item) => item.textContent), ["新しい", "間", "古い"]);
   deepStrictEqual(Array.from(root.querySelectorAll("time")).map((item) => item.getAttribute("datetime")), [
     "2026-01-03T00:00:00.000Z", "2026-01-02T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
   ]);
@@ -366,7 +383,7 @@ test("ショートカットで保存し、未保存の変更がある間は閉�
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
   strictEqual(workspace.canClose(), true);
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, text: "編集" });
   strictEqual(workspace.canClose(), false);
   // Ctrl+S と Cmd+S を保存に使い、既定の動作（ページの保存）は打ち消す。
@@ -410,17 +427,20 @@ test("記事一覧と編集を分け、公開状態と未保存内容を扱う",
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find(item => item.textContent === name)!;
   await workspace.refresh();
   const rows = Array.from(root.querySelectorAll(".document-list__items li"));
-  strictEqual(rows.find(row => row.textContent?.includes("公開記事"))?.querySelector(".document-list__state")?.textContent, "公開中");
-  strictEqual(rows.find(row => row.textContent?.includes("下書き記事"))?.querySelector(".document-list__state")?.textContent, "下書き");
+  strictEqual(rows.find(row => row.textContent?.includes("公開記事"))?.querySelector(".document-list__state")?.getAttribute("aria-label"), "公開中");
+  strictEqual(rows.find(row => row.textContent?.includes("下書き記事"))?.querySelector(".document-list__state")?.getAttribute("aria-label"), "下書き");
+  const backButton = () => root.querySelector<HappyButton>('button[aria-label="記事一覧へ戻る"]')!;
   button("下書き記事").click(); await delay();
   strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), true);
   change!({ ...current!, text: "未保存の編集" });
-  button("← 記事一覧へ戻る").click();
+  backButton().click(); await delay();
   strictEqual(current!.text, "未保存の編集");
-  allowDiscard = true; button("← 記事一覧へ戻る").click(); await delay();
+  allowDiscard = true; backButton().click(); await delay();
   strictEqual(current, null);
   strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), false);
   statusFails = true; await workspace.refresh();
-  strictEqual(root.textContent?.includes("公開状態を確認できません"), true);
+  strictEqual(root.querySelector('[aria-label="公開状態を確認できません"]') !== null, true);
+  // 「新規作成」は一覧の最後の行。
+  strictEqual(root.querySelector(".document-list__items")!.lastElementChild!.querySelector("[data-create]") !== null, true);
   workspace.destroy(); await window.happyDOM.close();
 });

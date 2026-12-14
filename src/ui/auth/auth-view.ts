@@ -9,8 +9,10 @@ export interface AuthService {
 /** 認証情報の保持や認証処理は認証サービスに任せる。 */
 export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
   onUserChange?: (user: AuthUser | null) => void;
-  canSignOut?: () => boolean;
-} = {}): void {
+  canSignOut?: () => boolean | Promise<boolean>;
+  /** 指定すると、ログアウトのボタンを別の場所へ置く（アカウント設定の並び順を呼び出し側で決めるため）。 */
+  logoutSlot?: HTMLElement;
+} = {}): { signOut(): void } {
   const dom = root.ownerDocument;
   const status = dom.createElement("p");
   status.setAttribute("role", "status");
@@ -39,10 +41,13 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
   passwordLabel.append(password);
   const submit = dom.createElement("button");
   submit.type = "submit";
+  submit.className = "button--primary";
   const toggle = dom.createElement("button");
   toggle.type = "button";
+  toggle.className = "button--secondary";
   const logout = dom.createElement("button");
   logout.type = "button";
+  logout.className = "button--secondary";
   logout.textContent = "ログアウト";
   form.append(nameLabel, emailLabel, passwordLabel, submit, toggle);
   area.append(form);
@@ -67,8 +72,13 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
     if (user) {
       const info = dom.createElement("p");
       info.textContent = `${user.email} でログイン中です。`;
-      userArea.replaceChildren(info, logout);
-    } else userArea.replaceChildren();
+      userArea.replaceChildren(info);
+      if (options.logoutSlot) { options.logoutSlot.replaceChildren(logout); options.logoutSlot.hidden = false; }
+      else userArea.append(logout);
+    } else {
+      userArea.replaceChildren();
+      if (options.logoutSlot) { options.logoutSlot.replaceChildren(); options.logoutSlot.hidden = true; }
+    }
   }
   toggle.addEventListener("click", () => {
     creating = !creating;
@@ -101,8 +111,15 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
       }
     })();
   });
-  logout.addEventListener("click", () => {
-    if (busy || (options.canSignOut && !options.canSignOut())) return;
+  function signOut(): void {
+    if (busy) return;
+    void (async () => {
+      if (options.canSignOut && !await options.canSignOut()) return;
+      if (busy) return;
+      performSignOut();
+    })();
+  }
+  function performSignOut(): void {
     busy = true;
     status.textContent = "ログアウトしています…";
     render();
@@ -118,14 +135,16 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
       // 押したボタンが消えるため、キーボードで操作を続けられるようにログイン欄の最初の入力欄へ移す。
       if (signedOut) email.focus();
     })();
-  });
+  }
+  logout.addEventListener("click", signOut);
   status.textContent = "ログイン状態を確認しています…";
   render();
   void (async () => {
     try {
       user = await auth.currentUser();
-      status.textContent = user ? "ログイン中です。" : "ログインしてください。";
+      status.textContent = user ? "" : "ログインしてください。";
     } catch { status.textContent = "ログイン状態を確認できませんでした。接続を確認して再読み込みしてください。"; }
     finally { busy = false; render(); }
   })();
+  return { signOut };
 }

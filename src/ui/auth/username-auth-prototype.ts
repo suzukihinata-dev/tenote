@@ -1,3 +1,4 @@
+import { confirmDialog } from "../confirm-dialog.ts";
 /** ユーザー名・パスワード認証画面。同一オリジンの HTTP API は呼び出し側から受け取る。 */
 export type UsernameAuthTransport = (path: string, init: {
   method: "GET" | "POST";
@@ -8,8 +9,13 @@ export type UsernameAuthTransport = (path: string, init: {
 /** HTTP API 版のユーザー名・パスワード認証画面。 */
 export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null, options: {
   onAuthenticatedChange?: (authenticated: boolean) => void;
-  canSignOut?: () => boolean;
-} = {}): { destroy(): void } {
+  /** 未保存の変更があるときに、利用者へ確認してからログアウトしてよいか返す。 */
+  canSignOut?: () => boolean | Promise<boolean>;
+  /** 未保存の変更があるか。アカウント削除の確認の文に「保存していない変更も失われる」と足すために使う。 */
+  hasUnsavedChanges?: () => boolean;
+  /** 指定すると、ログアウトと危険な操作を別の場所へ置く（アカウント設定の並び順を呼び出し側で決めるため）。 */
+  slots?: { logout: HTMLElement; danger: HTMLElement };
+} = {}): { destroy(): void; signOut(): void } {
   const doc = root.ownerDocument;
   const status = doc.createElement("p");
   status.setAttribute("role", "status");
@@ -29,20 +35,33 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   password.type = "password";
   password.required = true;
   passwordLabel.append(password);
+  // ログイン中のユーザー名。このページでログインしたときだけ分かるので、メモリ上にだけ持つ（API の形は変えない）。
+  const userInfo = doc.createElement("p");
+  userInfo.dataset.accountUser = "";
+  let signedInName = "";
   const submit = doc.createElement("button");
   submit.type = "submit";
+  submit.className = "button--primary";
   const toggle = doc.createElement("button");
   toggle.type = "button";
+  toggle.className = "button--secondary";
   const logout = doc.createElement("button");
   logout.type = "button";
+  logout.className = "button--secondary";
   logout.textContent = "ログアウト";
+  const dangerZone = doc.createElement("section");
+  dangerZone.className = "danger-zone";
+  dangerZone.setAttribute("aria-labelledby", "danger-zone-title");
+  const dangerTitle = doc.createElement("h3");
+  dangerTitle.id = "danger-zone-title";
+  dangerTitle.textContent = "危険な操作";
   const accountPanel = doc.createElement("section");
   accountPanel.setAttribute("aria-labelledby", "account-delete-title");
-  const accountTitle = doc.createElement("h3");
+  const accountTitle = doc.createElement("h4");
   accountTitle.id = "account-delete-title";
   accountTitle.textContent = "アカウントの削除";
   const accountExplanation = doc.createElement("p");
-  accountExplanation.textContent = "削除すると、このアカウントの文書・共有リンク・ログイン中の端末情報を通常の利用画面から削除します。利用者は元に戻せません。Neon の復元用変更履歴は最大6時間です。Neon の公開文書にはデータバックアップを30日保持するとあります。削除したデータがバックアップから消える時期は未確認で、運営側の復旧操作により削除前の状態が戻る可能性があります。詳細: ";
+  accountExplanation.textContent = "削除すると、このアカウントの記事・共有リンク・ログイン中の端末情報を通常の利用画面から削除します。利用者は元に戻せません。Neon の復元用変更履歴は最大6時間です。Neon の公式ドキュメントにはデータバックアップを30日保持するとあります。削除したデータがバックアップから消える時期は未確認で、運営側の復旧操作により削除前の状態が戻る可能性があります。詳細: ";
   const backupPolicyLink = doc.createElement("a");
   backupPolicyLink.href = "https://neon.com/docs/security/security-overview";
   backupPolicyLink.target = "_blank";
@@ -51,6 +70,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   accountExplanation.append(backupPolicyLink);
   const showDeleteForm = doc.createElement("button");
   showDeleteForm.type = "button";
+  showDeleteForm.className = "button--danger";
   showDeleteForm.textContent = "アカウント削除へ進む";
   const deleteForm = doc.createElement("form");
   const deletePasswordLabel = doc.createElement("label");
@@ -62,15 +82,29 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   deletePasswordLabel.append(deletePassword);
   const confirmDelete = doc.createElement("button");
   confirmDelete.type = "submit";
+  confirmDelete.className = "button--danger";
   confirmDelete.textContent = "アカウントと保存データを削除";
   const cancelDelete = doc.createElement("button");
   cancelDelete.type = "button";
+  cancelDelete.className = "button--secondary";
   cancelDelete.textContent = "キャンセル";
-  deleteForm.append(deletePasswordLabel, confirmDelete, cancelDelete);
+  // ユーザー名は再読み込み後などメモリに無いことがある。その場合だけ入力してもらう（API は username を求める）。
+  const deleteUsernameLabel = doc.createElement("label");
+  deleteUsernameLabel.textContent = "本人確認のためユーザー名も入力";
+  const deleteUsername = doc.createElement("input");
+  deleteUsername.autocomplete = "off";
+  deleteUsername.required = true;
+  deleteUsernameLabel.append(deleteUsername);
+  deleteForm.append(deleteUsernameLabel, deletePasswordLabel, confirmDelete, cancelDelete);
   deleteForm.hidden = true;
   accountPanel.append(accountTitle, accountExplanation, showDeleteForm, deleteForm);
+  dangerZone.append(dangerTitle, accountPanel);
   form.append(usernameLabel, passwordLabel, submit, toggle);
-  root.replaceChildren(status, recoveryNotice, form, logout, accountPanel);
+  if (options.slots) {
+    root.replaceChildren(status, userInfo, recoveryNotice, form);
+    options.slots.logout.replaceChildren(logout);
+    options.slots.danger.replaceChildren(dangerZone);
+  } else root.replaceChildren(status, userInfo, recoveryNotice, form, logout, dangerZone);
   let busy = true;
   let creating = false;
   let authenticated = false;
@@ -85,11 +119,16 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     }
     form.hidden = authenticated;
     logout.hidden = !authenticated;
-    accountPanel.hidden = !authenticated;
+    dangerZone.hidden = !authenticated;
+    userInfo.hidden = !authenticated;
+    deleteUsernameLabel.hidden = signedInName !== "";
+    deleteUsername.required = signedInName === "";
+    userInfo.textContent = signedInName ? `ログイン中のユーザー名：${signedInName}` : "ログイン中です";
+    if (options.slots) { options.slots.logout.hidden = !authenticated; options.slots.danger.hidden = !authenticated; }
     password.autocomplete = creating ? "new-password" : "current-password";
     submit.textContent = creating ? "アカウントを作成" : "ログイン";
     toggle.textContent = creating ? "ログイン画面へ" : "アカウントを作成する";
-    for (const control of [username, password, submit, toggle, logout, showDeleteForm, deletePassword, confirmDelete, cancelDelete]) control.disabled = busy || !transport;
+    for (const control of [username, password, submit, toggle, logout, showDeleteForm, deleteUsername, deletePassword, confirmDelete, cancelDelete]) control.disabled = busy || !transport;
   }
 
   async function csrf(): Promise<string> {
@@ -129,20 +168,29 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     status.textContent = selected ? "アカウントを作成しています…" : "ログインしています…";
     render();
     void (async () => {
+      let registered = false;
       try {
-        const token = await csrf();
-        const response = await transport(selected ? "/auth/register" : "/auth/login", {
-          method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": token }, body: payload,
+        const post = async (path: string): Promise<Response> => transport(path, {
+          method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": await csrf() }, body: payload,
         });
-        if (!response.ok) throw new Error("auth failed");
-        if (selected) { creating = false; status.textContent = "登録手続きを受け付けました。ログインをお試しください。"; }
-        else {
-          if (!await currentSession()) throw new Error("session unavailable after login");
-          authenticated = true;
-          status.textContent = "ログインしました。";
+        if (selected) {
+          const created = await post("/auth/register");
+          if (!created.ok) throw new Error("auth failed");
+          registered = true;
         }
+        // アカウントを作ったら、同じユーザー名とパスワードでそのままログインする（もう一度入力させない）。
+        const response = await post("/auth/login");
+        if (!response.ok) throw new Error("auth failed");
+        if (!await currentSession()) throw new Error("session unavailable after login");
+        authenticated = true;
+        signedInName = username.value;
+        creating = false;
+        // 登録の応答は既存のユーザー名でも同じなので、「作成した」とは断定しない。
+        status.textContent = "ログインしました。";
       } catch {
-        status.textContent = selected ? "アカウントを作成できませんでした。" : "ログインできませんでした。";
+        if (registered) creating = false;
+        status.textContent = registered ? "アカウントを作成できませんでした。別のユーザー名を試すか、ログインしてください。"
+          : selected ? "アカウントを作成できませんでした。" : "ログインできませんでした。";
       } finally {
         password.value = "";
         busy = false;
@@ -150,8 +198,16 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
       }
     })();
   });
-  logout.addEventListener("click", () => {
-    if (busy || !transport || (options.canSignOut && !options.canSignOut())) return;
+  function signOut(): void {
+    if (busy || !transport) return;
+    void (async () => {
+      if (options.canSignOut && !await options.canSignOut()) return;
+      if (busy || destroyed) return;
+      performSignOut();
+    })();
+  }
+  function performSignOut(): void {
+    if (!transport) return;
     busy = true;
     status.textContent = "ログアウトしています…";
     render();
@@ -161,21 +217,24 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         const response = await transport("/auth/logout", { method: "POST", headers: { "X-CSRF-Token": token } });
         if (!response.ok) throw new Error("logout failed");
         authenticated = false;
+        signedInName = "";
         status.textContent = "ログアウトしました。";
       } catch { status.textContent = "ログアウトできませんでした。"; }
       finally { password.value = ""; busy = false; render(); }
     })();
-  });
+  }
+  logout.addEventListener("click", signOut);
 
   showDeleteForm.addEventListener("click", () => {
     if (busy || !authenticated) return;
     deleteForm.hidden = false;
     showDeleteForm.hidden = true;
-    deletePassword.focus();
+    (signedInName ? deletePassword : deleteUsername).focus();
   });
   cancelDelete.addEventListener("click", () => {
     if (busy) return;
     deletePassword.value = "";
+    deleteUsername.value = "";
     deleteForm.hidden = true;
     showDeleteForm.hidden = false;
     showDeleteForm.focus();
@@ -183,8 +242,20 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   deleteForm.addEventListener("submit", event => {
     event.preventDefault();
     if (busy || !transport || !authenticated || !deleteForm.reportValidity()) return;
-    if (options.canSignOut && !options.canSignOut()) return;
-    if (!doc.defaultView?.confirm("アカウント、保存文書、共有リンクを削除します。利用者は元に戻せません。運営側の復旧操作で削除前の状態が戻ることがあります。削除してよいですか？")) return;
+    void (async () => {
+      // 未保存の変更の確認は別に出さず、削除の確認の文に含めて1回にまとめる。
+      const unsaved = options.hasUnsavedChanges?.() ? "保存していない変更も失われます。" : "";
+      if (!await confirmDialog(doc, {
+        title: "アカウントを削除しますか？",
+        message: `${unsaved}アカウント、保存した記事、共有リンクを削除します。利用者は元に戻せません。運営側の復旧操作で削除前の状態が戻ることがあります。`,
+        confirmLabel: "アカウントと保存データを削除", danger: true,
+      })) return;
+      if (busy || destroyed || !authenticated) return;
+      performDeleteAccount();
+    })();
+  });
+  function performDeleteAccount(): void {
+    if (!transport) return;
     busy = true;
     status.textContent = "アカウントと保存データを削除しています…";
     render();
@@ -194,19 +265,21 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         const token = await csrf();
         const response = await transport("/auth/delete-account", {
           method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
-          body: JSON.stringify({ username: username.value, password: deletePassword.value }),
+          body: JSON.stringify({ username: signedInName || deleteUsername.value, password: deletePassword.value }),
         });
         if (!response.ok) throw new Error("account deletion failed");
         authenticated = false;
+        signedInName = "";
         removed = true;
         deletePassword.value = "";
+        deleteUsername.value = "";
         deleteForm.hidden = true;
         showDeleteForm.hidden = false;
         status.textContent = "アカウントと保存データを削除しました。";
       } catch { status.textContent = "アカウントを削除できませんでした。入力内容と接続を確認してください。"; }
       finally { deletePassword.value = ""; busy = false; render(); if (removed) username.focus(); }
     })();
-  });
+ }
 
   render();
   if (!transport) { status.textContent = "認証サービスが設定されていません。"; busy = false; render(); }
@@ -214,9 +287,13 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     status.textContent = "ログイン状態を確認しています…";
     try {
       authenticated = await currentSession();
-      status.textContent = authenticated ? "ログイン中です。" : "ログインしてください。";
+      // ログイン中の表示（ユーザー名の行）が別にあるので、重ねて出さない。
+      status.textContent = authenticated ? "" : "ログインしてください。";
     } catch { status.textContent = "ログイン状態を確認できませんでした。"; }
     finally { busy = false; render(); }
   })();
-  return { destroy(): void { destroyed = true; password.value = ""; root.replaceChildren(); } };
+  return { destroy(): void {
+    destroyed = true; password.value = ""; root.replaceChildren();
+    if (options.slots) { options.slots.logout.replaceChildren(); options.slots.danger.replaceChildren(); }
+  }, signOut };
 }

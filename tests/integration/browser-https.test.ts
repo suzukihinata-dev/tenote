@@ -18,6 +18,14 @@ validateTestDatabase(address);
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(value => value && existsSync(value));
 if (!executablePath) throw new Error("Chrome または Chromium が必要です");
 
+/** アプリ内の確認ダイアログ（ブラウザー標準の confirm ではない）の確認かキャンセルを押す。 */
+async function confirmInApp(page: Page, answer: "ok" | "cancel"): Promise<void> {
+  const dialog = page.locator("dialog[data-confirm-dialog]");
+  await dialog.waitFor();
+  await dialog.locator(answer === "ok" ? "[data-confirm-ok]" : "[data-confirm-cancel]").click();
+  await dialog.waitFor({ state: "detached" });
+}
+
 test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と復元を確認する", { timeout: 60000 }, async () => {
   const folder = await mkdtemp(join(tmpdir(), "tenote-https-test-"));
   const schema = `tenote_test_${randomUUID().replaceAll("-", "")}`;
@@ -82,9 +90,8 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.locator('input[autocomplete="username"]').fill("browser-test");
     await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("test-only-password");
     await page.getByRole("button", { name: "アカウントを作成", exact: true }).click();
-    await page.getByText("登録手続きを受け付けました。ログインをお試しください。").waitFor();
-    await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("test-only-password");
-    await page.getByRole("button", { name: "ログイン", exact: true }).click();
+    // アカウントを作ると、パスワードを入れ直さなくても、そのままログインした状態になる。
+    await page.getByText("ログインしました。").waitFor();
     await page.getByLabel("表示名").fill("公開する筆者");
     await page.getByLabel("自己紹介").fill("テスト用プロフィール");
     await page.getByRole("button", { name: "プロフィールを保存" }).click();
@@ -95,22 +102,24 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     assert.equal(await page.getByRole("heading", { name: "記事一覧" }).isVisible(), false);
     const cookies = await author.cookies();
     assert.ok(cookies.some(cookie => cookie.name === "__Host-tenote-session" && cookie.secure && cookie.httpOnly && cookie.sameSite === "Strict"));
-    await page.getByLabel("タイトル").fill("実通信の文書");
+    await page.getByLabel("タイトル").fill("実通信の記事");
     await page.getByLabel("本文").fill("本文の確認");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
+    // 公開の操作は、ツールバーの「公開設定」から開くパネルの中にある。
+    await page.getByRole("button", { name: "公開設定", exact: true }).click();
     await page.getByLabel("タグ（カンマ区切り・最大10個）").fill("日記, 日本語");
-    page.once("dialog", dialog => { void dialog.accept(); });
     await page.getByRole("button", { name: "記事を公開", exact: true }).click();
+    await confirmInApp(page, "ok");
     await page.getByText("公開しました。", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
-    await page.locator(".document-list__items li").filter({ hasText: "実通信の文書" }).getByText("公開中", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await page.locator(".document-list__items li").filter({ hasText: "実通信の記事" }).getByRole("img", { name: "公開中", exact: true }).waitFor();
     await page.getByRole("button", { name: "新規作成" }).click();
     await page.getByLabel("タイトル").fill("下書きの記事");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
-    await page.locator(".document-list__items li").filter({ hasText: "下書きの記事" }).getByText("下書き", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await page.locator(".document-list__items li").filter({ hasText: "下書きの記事" }).getByRole("img", { name: "下書き", exact: true }).waitFor();
     if (process.env.TENOTE_CAPTURE_UI) {
       await page.screenshot({ path: "/tmp/tenote-writing-list.png", fullPage: true });
       await page.setViewportSize({ width: 375, height: 812 });
@@ -118,31 +127,33 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
       await page.screenshot({ path: "/tmp/tenote-writing-list-mobile.png", fullPage: true });
       await page.setViewportSize({ width: 1280, height: 720 });
     }
-    await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
+    await page.getByRole("button", { name: "実通信の記事", exact: true }).click();
     await page.getByLabel("本文").fill("未保存の変更");
-    page.once("dialog", dialog => { void dialog.dismiss(); });
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await confirmInApp(page, "cancel");
     assert.equal(await page.getByLabel("本文").inputValue(), "未保存の変更");
     await page.getByLabel("本文").fill("本文の確認");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
     if (process.env.TENOTE_CAPTURE_UI) await page.screenshot({ path: "/tmp/tenote-write-preview.png", fullPage: true });
     await viewer.goto(origin); await mount(viewer);
-    if (process.env.TENOTE_CAPTURE_UI) { await viewer.getByRole("button", { name: "実通信の文書", exact: true }).waitFor(); await viewer.screenshot({ path: "/tmp/tenote-feed-preview.png", fullPage: true }); }
+    if (process.env.TENOTE_CAPTURE_UI) { await viewer.getByRole("link", { name: "実通信の記事", exact: true }).waitFor(); await viewer.screenshot({ path: "/tmp/tenote-feed-preview.png", fullPage: true }); }
     await viewer.setViewportSize({ width: 375, height: 812 });
     assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     if (process.env.TENOTE_CAPTURE_UI) await viewer.screenshot({ path: "/tmp/tenote-feed-mobile-preview.png", fullPage: true });
     await viewer.locator("[data-feed-tags]").getByRole("button", { name: "#日記" }).click();
     await viewer.getByRole("heading", { name: "#日記 の記事" }).waitFor();
-    await viewer.getByLabel("記事検索").fill("本文の確認");
+    // 375px の幅では虫めがねのボタンで検索欄を開き、Enter で検索する。
     await viewer.getByRole("button", { name: "検索", exact: true }).click();
+    await viewer.getByLabel("記事検索").fill("本文の確認");
+    await viewer.keyboard.press("Enter");
     await viewer.getByRole("heading", { name: "「本文の確認」の検索結果" }).waitFor();
-    await viewer.getByRole("button", { name: "実通信の文書", exact: true }).click();
+    await viewer.getByRole("link", { name: "実通信の記事", exact: true }).click();
     await viewer.locator("[data-article] .markdown-body").getByText("本文の確認", { exact: true }).waitFor();
     await viewer.getByText("公開する筆者：テスト用プロフィール", { exact: true }).waitFor();
     assert.equal((await reader.cookies()).some(cookie => cookie.name === "__Host-tenote-session"), false);
     await page.getByLabel("本文").fill("# 見出し\n\n[リンク](https://example.com)");
-    await page.getByRole("button", { name: "Markdown プレビュー" }).click();
+    await page.getByRole("button", { name: "プレビュー", exact: true }).click();
     assert.equal(await page.locator(".markdown-preview h2").textContent(), "見出し");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
@@ -154,31 +165,34 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
     await page.reload(); await mount(page);
-    await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
+    await page.getByRole("button", { name: "実通信の記事", exact: true }).click();
     assert.equal(await page.getByLabel("本文").inputValue(), "本文の確認");
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
-    await page.getByRole("button", { name: "「実通信の文書」を共有" }).click();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await page.getByRole("button", { name: "「実通信の記事」を共有" }).click();
     await page.getByRole("button", { name: "共有リンクを作成" }).click();
     const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();
     await viewer.goto(shareUrl); await mount(viewer);
-    await viewer.getByText("共有文書は閲覧専用です。").waitFor();
+    await viewer.getByText("共有された執筆の記録です。閲覧専用です。色は証明ではありません。").waitFor();
     await viewer.getByText("本文の確認", { exact: true }).first().waitFor();
     assert.equal((await reader.cookies()).some(cookie => cookie.name === "__Host-tenote-session"), false);
-    page.once("dialog", dialog => { void dialog.accept(); });
     await page.getByRole("button", { name: /有効の共有を停止/ }).click();
+    await confirmInApp(page, "ok");
     await page.getByText("共有を停止しました。").waitFor();
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
     await viewer.reload(); await mount(viewer);
-    await viewer.getByText("共有文書が見つからないか、公開が停止されています。").waitFor();
+    await viewer.getByText("共有リンクが見つからないか、共有が停止されています。").waitFor();
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-    await page.getByRole("button", { name: "「実通信の文書」を削除" }).click();
+    await page.getByRole("button", { name: "「実通信の記事」を削除" }).click();
     await page.getByRole("button", { name: "削除する" }).click();
-    await page.getByRole("button", { name: "実通信の文書", exact: true }).waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "削除した文書", exact: true }).click();
-    await page.getByRole("button", { name: "削除した文書を表示" }).click();
-    await page.getByRole("button", { name: "「実通信の文書」を復元" }).click();
-    await page.getByText("文書を復元しました。").waitFor();
+    await page.getByRole("button", { name: "実通信の記事", exact: true }).waitFor({ state: "detached" });
+    // 削除した記事はアカウントのメニューから開く。開いたらすぐ一覧が読み込まれる。
+    await page.getByRole("button", { name: "アカウント", exact: true }).click();
+    await page.getByRole("button", { name: "削除した記事", exact: true }).click();
+    await page.getByRole("navigation", { name: "現在地" }).waitFor();
+    await page.getByRole("button", { name: "「実通信の記事」を復元" }).click();
+    await page.getByText("記事を復元しました。").waitFor();
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-    await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
+    await page.getByRole("button", { name: "実通信の記事", exact: true }).click();
     assert.equal(await page.getByLabel("本文").inputValue(), "本文の確認");
     await page.getByLabel("本文").fill("復元して編集");
     await page.getByRole("button", { name: "保存", exact: true }).click();
