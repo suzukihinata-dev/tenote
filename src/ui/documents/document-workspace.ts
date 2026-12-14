@@ -346,12 +346,12 @@ export class DocumentWorkspace {
     }
     // 状態の文字はツールバーに収まる短さにし、長い説明は2行目に出す。
     let detail = "";
-    if (state.saveStatus === "saving") status.textContent = "保存中…";
+    if (state.saveStatus === "saving") status.textContent = "保存しています…";
     else if (this.saveConflict) {
-      status.textContent = "保存できません";
+      status.textContent = "保存できません。";
       detail = "別の場所で記事が変更または削除されたため保存できません。編集内容は未保存です。別の記事として保存するか、内容を控えて開き直してください。";
     } else if (state.saveStatus === "error") {
-      status.textContent = "保存できませんでした";
+      status.textContent = "保存できませんでした。";
       detail = "保存できませんでした。保存を押して再試行してください。";
     } else status.textContent = state.isDirty ? "未保存の変更があります。" : state.saveStatus === "saved" ? "保存しました。" : "";
     status.dataset.state = state.saveStatus === "saving" ? "saving" : this.saveConflict || state.saveStatus === "error" ? "error" : state.isDirty ? "dirty" : state.saveStatus === "saved" ? "saved" : "idle";

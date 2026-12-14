@@ -445,7 +445,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // 公開中・下書きのバッジ（タイトルの横）と、公開中の記事を保存したときの案内（ツールバーのすぐ下）。
     const badgeSlot = editorRoot.querySelector<HTMLElement>("[data-title-badge]");
     const publishNote = dom.createElement("p"); publishNote.className = "editor-publish-note"; publishNote.dataset.publishNote = "";
-    publishNote.textContent = "保存すると、公開中の記事も更新されます"; publishNote.hidden = true;
+    publishNote.textContent = "保存すると、公開中の記事も更新されます。"; publishNote.hidden = true;
     tools.controls.after(publishNote);
     const showPublished = (published: boolean): void => {
       if (badgeSlot) {

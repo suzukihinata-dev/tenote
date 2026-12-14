@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-070 仕様書の古い記述と文言・日時の書式をそろえる @suzukihinata-dev ([#155](https://github.com/suzukihinata-dev/tenote/issues/155))
+  - マージ後の点検で見つかった、デザイン修正より前からの食い違いを直した。`docs/INTERFACES.md` の「HTTP API やサーバーは存在しない」「保存先は IndexedDB」を、本番（HTTP API 版・Neon）とローカル版・Neon Auth 版（IndexedDB）の実際の構成に書き直した。`docs/SHARING-DESIGN-DRAFT.md` の「現在の実装と不足」を現状に合わせ、「公開リンク」を「共有リンク」にした。進行中の文を「〜しています…」にそろえ、状態の文に句点を付け、公開設定の「非公開です。」を「下書きです（公開していません）。」に、既定の著者名を「tenote ユーザー」にした（サーバー・模擬 API・画面の案内）。削除した記事の復元期限と共有の一覧の日時を、ブラウザーの言語設定によらない `formatTimestamp` にした。単体試験（`tests/ui-copy.test.ts`）とブラウザー試験（`tests/browser/copy-format-production.e2e.mjs`、英語の言語設定）を加えた。
+
 - [x] R1-069 入力欄の枠・見出し・ランドマーク・余白のアクセシビリティを直す @suzukihinata-dev ([#154](https://github.com/suzukihinata-dev/tenote/issues/154))
   - マージ後の点検で見つかった、デザイン修正より前からの欠点を直した。入力欄・選択欄・テキストエリアの枠を `#aabdb0`（約 1.8:1）から `#768c7f`（白に 3.6:1、背景に 3.2:1）にした。本文の Markdown の見出しをタイトル（h2）の下の h3 から始め、見た目の大きさは保った。ヘッダーを `main` の外に出して banner のランドマークにした（共有ページも同じ）。本文欄に内側の余白（`--editor-padding`）を付け、色の重ね表示も同じ余白にして文字の位置をそろえた。直す前に落ち、直した後に通るブラウザー試験（`tests/browser/visual-a11y-production.e2e.mjs`）を加えた。OS の実際の日本語入力（`npm run verify:ime`）での変換中の文字の位置は未確認。
 

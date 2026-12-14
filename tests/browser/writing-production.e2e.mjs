@@ -235,13 +235,13 @@ test("公開設定のパネルが開閉し、タグの入力と公開・取り�
     await openArticle(page, "朝の散歩");
     await page.locator('[data-publication-badge="published"]').waitFor();
     strictEqual(await page.locator("[data-title-badge]").textContent(), "公開中");
-    await page.getByText("保存すると、公開中の記事も更新されます", { exact: true }).waitFor();
+    await page.getByText("保存すると、公開中の記事も更新されます。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
     // 下書き：「下書き」のバッジで、案内は出ない。
     await openArticle(page, "週末の計画");
     await page.locator('[data-publication-badge="draft"]').waitFor();
     strictEqual(await page.locator("[data-title-badge]").textContent(), "下書き");
-    strictEqual(await page.getByText("保存すると、公開中の記事も更新されます").isVisible(), false);
+    strictEqual(await page.getByText("保存すると、公開中の記事も更新されます。").isVisible(), false);
 
     // パネルは「公開設定」で開閉する（aria-expanded・aria-controls）。Esc と閉じるボタンで閉じ、ボタンにフォーカスが戻る。
     const toggle = page.getByRole("button", { name: "公開設定", exact: true });
@@ -269,13 +269,13 @@ test("公開設定のパネルが開閉し、タグの入力と公開・取り�
     await answerConfirm(page, "ok", PUBLISH);
     await panel.getByText("公開しました。", { exact: true }).waitFor();
     await page.locator('[data-publication-badge="published"]').waitFor();
-    await page.getByText("保存すると、公開中の記事も更新されます", { exact: true }).waitFor();
+    await page.getByText("保存すると、公開中の記事も更新されます。", { exact: true }).waitFor();
     // 公開を取り消すと、下書きに戻る。
     await panel.getByRole("button", { name: "公開を取り消す" }).click();
     await answerConfirm(page, "ok", UNPUBLISH);
     await panel.getByText("公開を取り消しました。", { exact: true }).waitFor();
     await page.locator('[data-publication-badge="draft"]').waitFor();
-    strictEqual(await page.getByText("保存すると、公開中の記事も更新されます").isVisible(), false);
+    strictEqual(await page.getByText("保存すると、公開中の記事も更新されます。").isVisible(), false);
     // 一覧へ戻ると、状態のアイコンも合わせて更新される（取り消したので下書き）。
     await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
     await row(page, "週末の計画").getByRole("img", { name: "下書き", exact: true }).waitFor();
@@ -334,7 +334,7 @@ test("表示名が未設定のまま公開しようとすると、公開の前�
     await panel.getByRole("button", { name: "記事を公開", exact: true }).click();
     const notice = panel.locator("[data-display-name-notice]");
     await notice.waitFor();
-    await notice.getByText("表示名が未設定です。記事には『tenoteユーザー』と表示されます。", { exact: true }).waitFor();
+    await notice.getByText("表示名が未設定です。記事には『tenote ユーザー』と表示されます。", { exact: true }).waitFor();
     const link = notice.getByRole("link", { name: "プロフィール設定を開く" });
     strictEqual(await link.getAttribute("href"), "#account");
     strictEqual(await confirmDialogOf(page).count(), 0, "案内は公開の確認の前に出る");

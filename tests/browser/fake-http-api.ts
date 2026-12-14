@@ -49,7 +49,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
   const load = (): FakeApiState => ({ ...emptyFakeApiState(), ...JSON.parse(storage.getItem(FAKE_API_KEY) ?? "null") });
   const save = (state: FakeApiState): void => storage.setItem(FAKE_API_KEY, JSON.stringify(state));
   const json = (body: unknown, status = 200): Response => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-  const author = (state: FakeApiState, owner: string): string => state.profiles[owner]?.displayName.trim() || "tenoteユーザー";
+  const author = (state: FakeApiState, owner: string): string => state.profiles[owner]?.displayName.trim() || "tenote ユーザー";
   const visible = (state: FakeApiState, id: string): StoredArticle | null => {
     const article = state.articles[id];
     const source = state.documents[id];
