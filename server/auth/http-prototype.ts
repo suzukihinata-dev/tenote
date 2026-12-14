@@ -5,6 +5,8 @@ interface SessionUser { userId: string }
 interface CredentialService {
   register(username: unknown, password: unknown): Promise<AuthenticatedUser | null>;
   authenticate(username: unknown, password: unknown): Promise<AuthenticatedUser | null>;
+  /** 指定すると、ログイン状態の応答に本人のユーザー名を含める。 */
+  usernameOf?(userId: string): Promise<string | null>;
 }
 interface SessionService {
   issue(userId: string, ttlMs: number): Promise<{ token: string; expiresAt: number }>;
@@ -127,7 +129,12 @@ export function createAuthHttpHandler(deps: AuthHttpDependencies): (request: Req
       }
       if (route.action === "session") {
         const session = await deps.sessions.authenticate(getCookie(request, sessionName));
-        return makeResponse(200, { authenticated: session !== null });
+        if (!session) return makeResponse(200, { authenticated: false });
+        // 再読み込みの後もアカウント設定にユーザー名を出せるよう、本人のユーザー名を返す。
+        // 引けないときや保存先の障害では、ログイン状態だけを返す（ログインの判定は失敗させない）。
+        let username: string | null = null;
+        try { username = await deps.credentials.usernameOf?.(session.userId) ?? null; } catch { username = null; }
+        return makeResponse(200, username === null ? { authenticated: true } : { authenticated: true, username });
       }
       if (route.action === "logout") {
         await deps.sessions.revoke(getCookie(request, sessionName));

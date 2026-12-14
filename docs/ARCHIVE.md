@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-071 再読み込みの後もアカウント設定にユーザー名を出す @suzukihinata-dev ([#160](https://github.com/suzukihinata-dev/tenote/issues/160))
+  - マージ後の点検の R-2。`/auth/session` の応答に、ログイン中の本人のユーザー名を含めるようにした（`tenote_credentials` の `id_text` で引き、データベースの構造は変えない。引けないときや障害ではログイン状態だけを返す）。画面は再読み込みの後も「ログイン中のユーザー名：…」を出し、アカウント削除の本人確認でユーザー名の入力を求めない。ユーザー名を返さないサーバーでは従来どおり「ログイン中です」とユーザー名の入力欄を出す。単体試験と、本番と同じ設定の E2E を更新した。実際の Neon のデータベースでの確認は、本番への反映後に行う。
+
 - [x] R1-070 仕様書の古い記述と文言・日時の書式をそろえる @suzukihinata-dev ([#155](https://github.com/suzukihinata-dev/tenote/issues/155))
   - マージ後の点検で見つかった、デザイン修正より前からの食い違いを直した。`docs/INTERFACES.md` の「HTTP API やサーバーは存在しない」「保存先は IndexedDB」を、本番（HTTP API 版・Neon）とローカル版・Neon Auth 版（IndexedDB）の実際の構成に書き直した。`docs/SHARING-DESIGN-DRAFT.md` の「現在の実装と不足」を現状に合わせ、「公開リンク」を「共有リンク」にした。進行中の文を「〜しています…」にそろえ、状態の文に句点を付け、公開設定の「非公開です。」を「下書きです（公開していません）。」に、既定の著者名を「tenote ユーザー」にした（サーバー・模擬 API・画面の案内）。削除した記事の復元期限と共有の一覧の日時を、ブラウザーの言語設定によらない `formatTimestamp` にした。単体試験（`tests/ui-copy.test.ts`）とブラウザー試験（`tests/browser/copy-format-production.e2e.mjs`、英語の言語設定）を加えた。
 
