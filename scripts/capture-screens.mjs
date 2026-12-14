@@ -24,6 +24,10 @@ const scenes = {
     await clickIfVisible(page.getByRole("switch"));
     await clickIfVisible(page.getByText("入力の特徴を見る", { exact: true }));
   } },
+  "article-details": { hash: `article=${SAMPLE.walk}`, async run(page) {
+    await clickIfVisible(page.getByRole("switch"));
+    await clickIfVisible(page.getByRole("button", { name: /^詳しく/ }));
+  } },
   shared: { hash: `share=${SAMPLE.shareToken}` },
   login: { hash: "account" },
   "write-logged-out": { hash: "documents" },

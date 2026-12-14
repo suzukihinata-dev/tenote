@@ -3,13 +3,19 @@ import type { TenoteDocument } from "../../contracts/document.ts";
 import { EditOperationSession } from "../../core/edit-operation-session.ts";
 import { CompositionTransaction } from "../../core/composition-transaction.ts";
 import { createInputSpeedTracker } from "../../core/input-speed.ts";
-import { createAttributeView } from "./attribute-view.ts";
+import { createAttributeDetails } from "./attribute-view.ts";
+import type { AttributeColorStorage } from "./attribute-preference.ts";
 import { createEditorView } from "./editor-view.ts";
 
 export interface EditorSessionOptions {
   now?: () => number;
-  /** 入力の特徴を別の画面に表示する場合の表示先。 */
+  /**
+   * 入力の特徴を別の画面（アプリの「入力の特徴」）にも表示する場合の表示先。中身は本文欄の「詳しく」と同じ部品。
+   * 省略しても本文の下には一覧を出さない（範囲ごとの表示は本文欄の右上の「詳しく」で確かめる）。
+   */
   attributeRoot?: HTMLElement;
+  /** 入力の色の切り替えの保存先。省略すると localStorage。 */
+  attributeColorStorage?: AttributeColorStorage | null;
   /** 呼び出し側が用意した保存操作など。本文と入力欄の操作の直後に置く。 */
   controls?: HTMLElement;
   /** 編集内容を反映できなくなったときに呼ぶ。呼び出し側は保存を禁じる。 */
@@ -49,9 +55,10 @@ export function mountEditorSessionPrototype(
   titleLabel.append(titleField);
   const error = dom.createElement("p");
   error.setAttribute("role", "status");
-  const display = options.attributeRoot ?? dom.createElement("div");
+  const attributeRoot = options.attributeRoot ?? null;
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
-  const view = createEditorView(props(), { now, onObservedEdit(observation) {
+  const colorStorage = options.attributeColorStorage !== undefined ? { attributeColorStorage: options.attributeColorStorage } : {};
+  const view = createEditorView(props(), { now, ...colorStorage, onObservedEdit(observation) {
     if (!alive || !session) return;
     if (recovery) return;
     if (composition) {
@@ -89,19 +96,28 @@ export function mountEditorSessionPrototype(
   // タイトルは本文の上に、呼び出し側が用意した保存操作は本文と入力欄の操作の下に置き、同じ枠にまとめる。
   view.element.prepend(titleLabel);
   if (options.controls) view.element.append(options.controls);
-  root.replaceChildren(...(options.attributeRoot ? [view.element, error] : [view.element, error, display]));
+  root.replaceChildren(view.element, error);
 
+  /** アプリの「入力の特徴」画面の中身。本文欄の「詳しく」と同じ部品に見出しを付ける。 */
+  function attributeScreen(current: TenoteDocument): HTMLElement {
+    const section = dom.createElement("section");
+    const title = dom.createElement("h2");
+    title.textContent = "入力の特徴";
+    section.append(title, createAttributeDetails(dom, current));
+    return section;
+  }
   function render(): void {
     const current = state.document;
     // 同じ値を再代入すると入力中の変換やカーソルを妨げるため、変わったときだけ合わせる。
     if (current && titleField.value !== current.title) titleField.value = current.title;
     view.update(props());
-    display.replaceChildren(...(current ? [createAttributeView(current)] : []));
+    attributeRoot?.replaceChildren(...(current ? [attributeScreen(current)] : []));
   }
   function enterRecovery(): void {
     recovery = true;
     error.textContent = "編集内容を反映できませんでした。入力欄の本文をコピーしてください。";
-    const save = view.element.querySelector<HTMLButtonElement>("button");
+    // 最初のボタンは入力の色の切り替えなので、編集画面自身の保存ボタンを名指しで止める。
+    const save = view.element.querySelector<HTMLButtonElement>("[data-editor-save]");
     if (save) save.disabled = true;
     options.onRecovery?.();
   }
@@ -217,7 +233,7 @@ export function mountEditorSessionPrototype(
       input.removeEventListener("compositionstart", onCompositionStart, true);
       input.removeEventListener("compositionend", onCompositionEnd, true);
       view.destroy();
-      display.replaceChildren();
+      attributeRoot?.replaceChildren();
       root.replaceChildren();
     },
   };

@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
-
-const gray = "rgb(75, 85, 99)";
+import { looks } from "./attribute-helpers.mjs";
 
 test("アプリで保存した文書を再読み込み後に開き、本文と属性の表示を復元して編集を続けられる", { timeout: 60000 }, async (t) => {
   const { page, context, mount, ranges, setTime, close } = await openApp(t, { permissions: ["clipboard-read", "clipboard-write"] });
@@ -42,10 +41,10 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     const firstText = "ab貼付\n二行確定";
     strictEqual(await field.inputValue(), firstText);
     const firstRanges = [
-      { label: "直接入力・速度：不明：", color: gray, text: "a" },
-      { label: "直接入力・速度：普通：", color: "rgb(22, 101, 52)", text: "b" },
-      { label: "貼り付け・速度：不明：", color: gray, text: "貼付\n二行" },
-      { label: "入力元不明・速度：不明：", color: gray, text: "確定" },
+      { label: "直接入力・速度：不明：", color: looks.none, text: "a" },
+      { label: "直接入力・速度：普通：", color: looks.medium, text: "b" },
+      { label: "貼り付け・速度：不明：", color: looks.pasted, text: "貼付\n二行" },
+      { label: "入力元不明・速度：不明：", color: looks.none, text: "確定" },
     ];
     deepStrictEqual(await ranges(), firstRanges);
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
@@ -104,7 +103,7 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     await open("最初の文書");
     strictEqual(await field.inputValue(), `${firstText}!`);
     // 開き直した後に追加入力した文字は、前の入力がないため速度不明になる。それ以前の表示は保たれる。
-    deepStrictEqual(await ranges(), [...firstRanges, { label: "直接入力・速度：不明：", color: gray, text: "!" }]);
+    deepStrictEqual(await ranges(), [...firstRanges, { label: "直接入力・速度：不明：", color: looks.none, text: "!" }]);
 
     // 同じ文書を別タブで開き、後から保存しても上書きしない。編集は属性ごと別の文書として保存できる。
     const other = await context.newPage();
@@ -139,8 +138,8 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     strictEqual(await field.inputValue(), "先second2B");
     // 貼り付けた文字は貼り付け、開いた後に直接入力した文字は速度不明として、属性ごと保存されている。
     deepStrictEqual(await ranges(), [
-      { label: "貼り付け・速度：不明：", color: gray, text: "先" },
-      { label: "直接入力・速度：不明：", color: gray, text: "second2B" },
+      { label: "貼り付け・速度：不明：", color: looks.pasted, text: "先" },
+      { label: "直接入力・速度：不明：", color: looks.none, text: "second2B" },
     ]);
     await other.close();
 

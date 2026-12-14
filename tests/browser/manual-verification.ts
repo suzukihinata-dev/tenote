@@ -1,5 +1,7 @@
 import { IndexedDbDocumentRepository } from "../../src/infrastructure/indexeddb-document-repository.ts";
 import { mountApp } from "../../src/ui/app.ts";
+// 入力の色（速度の文字色と貼り付けのハイライト）は全体のスタイルで付くため、本番の画面と同じく読み込む。
+import "../../src/styles/global.css";
 
 /**
  * R1-030 の手動確認用ページ。アプリ本体を模擬認証で起動し、本文入力欄で起きた入力イベントと
@@ -69,7 +71,8 @@ function currentState(): StateEntry {
   return {
     seq: entries.length + 1, kind: "state", at: new Date().toISOString(),
     value: field?.value ?? null,
-    ranges: Array.from(root.querySelectorAll("ol > li")).map((item) => `${item.firstElementChild?.textContent}${item.lastElementChild?.textContent}`),
+    // 「入力の特徴」の画面の範囲ごとの表示を読む。本文欄の「詳しく」やプレビューのリストは含めない。
+    ranges: Array.from(root.querySelectorAll("[data-attributes] [data-attribute-ranges] > li")).map((item) => `${item.firstElementChild?.textContent}${item.lastElementChild?.textContent}`),
   };
 }
 let timer: number | null = null;

@@ -161,7 +161,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.getByRole("button", { name: "共有リンクを作成" }).click();
     const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();
     await viewer.goto(shareUrl); await mount(viewer);
-    await viewer.getByText("共有文書は閲覧専用です。").waitFor();
+    await viewer.getByText("共有された執筆の記録です。閲覧専用です。色は証明ではありません。").waitFor();
     await viewer.getByText("本文の確認", { exact: true }).first().waitFor();
     assert.equal((await reader.cookies()).some(cookie => cookie.name === "__Host-tenote-session"), false);
     page.once("dialog", dialog => { void dialog.accept(); });

@@ -6,17 +6,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { loadAppStyles, looks, readRanges } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
-// 表示の定義（入力属性の表示）に対応する、ブラウザで計算された色。
+// 表示の定義（入力属性の表示）に対応する、ブラウザで計算された見た目。
 const shown = (label, color, text) => ({ label: `${label}：`, color, text });
-const fast = (text) => shown("直接入力・速度：速い", "rgb(29, 78, 216)", text);
-const medium = (text) => shown("直接入力・速度：普通", "rgb(22, 101, 52)", text);
-const slow = (text) => shown("直接入力・速度：遅い", "rgb(146, 64, 14)", text);
-const speedUnknown = (text) => shown("直接入力・速度：不明", "rgb(75, 85, 99)", text);
-const pasted = (text) => shown("貼り付け・速度：不明", "rgb(75, 85, 99)", text);
-const sourceUnknown = (text) => shown("入力元不明・速度：不明", "rgb(75, 85, 99)", text);
+const fast = (text) => shown("直接入力・速度：速い", looks.fast, text);
+const medium = (text) => shown("直接入力・速度：普通", looks.medium, text);
+const slow = (text) => shown("直接入力・速度：遅い", looks.slow, text);
+const speedUnknown = (text) => shown("直接入力・速度：不明", looks.none, text);
+const pasted = (text) => shown("貼り付け・速度：不明", looks.pasted, text);
+const sourceUnknown = (text) => shown("入力元不明・速度：不明", looks.none, text);
 const span = (start, end, kind, speed) => ({ start, end, kind, speed });
 
 test("本文の途中を置換・削除・改行しても、前後の属性を保ち置換部分に操作に応じた属性を付ける", { timeout: 30000 }, async (t) => {
@@ -31,6 +32,7 @@ test("本文の途中を置換・削除・改行しても、前後の属性を�
     const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/input-observation.html`);
+    await loadAppStyles(page);
     await page.evaluate(async () => {
       const { mountEditorSessionPrototype } = await import("/src/ui/editor/editor-session-prototype.ts");
       const doc = { id: "replace", title: "", text: "あいうえお", updatedAt: "2026-01-01T00:00:00.000Z", spans: [
@@ -50,9 +52,7 @@ test("本文の途中を置換・削除・改行しても、前後の属性を�
     const state = async () => ({
       text: await field.inputValue(),
       spans: await page.evaluate(() => window.current.spans),
-      display: await page.locator("ol > li").evaluateAll(items => items.map(item => ({
-        label: item.firstElementChild.textContent, color: getComputedStyle(item.lastElementChild).color, text: item.lastElementChild.textContent,
-      }))),
+      display: await readRanges(page),
     });
     const setTime = (time) => page.evaluate(value => { window.time = value; }, time);
     const initialSpans = [

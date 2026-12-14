@@ -1,13 +1,10 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
+import { looks, readLegend } from "./attribute-helpers.mjs";
 
-// 表示の定義（入力属性の表示）に対応する、ブラウザで計算された色。
-const blue = "rgb(29, 78, 216)";
-const green = "rgb(22, 101, 52)";
-const brown = "rgb(146, 64, 14)";
-const gray = "rgb(75, 85, 99)";
-const typedUnknown = (text) => ({ label: "直接入力・速度：不明：", color: gray, text });
+// 表示の定義（入力属性の表示）に対応する、ブラウザで計算された見た目。速度は文字色、貼り付けはハイライト、不明は色なし。
+const typedUnknown = (text) => ({ label: "直接入力・速度：不明：", color: looks.none, text });
 
 /** 要件定義書の「受け入れ確認の流れ」(1〜5) をアプリ本体でなぞる。 */
 test("受け入れ確認の流れ：作成と変換を含む入力、速度と貼り付けの混在、編集と履歴、保存と再読み込み、保存失敗と削除", { timeout: 60000 }, async (t) => {
@@ -62,28 +59,32 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
     const mixedText = "今日は10時ですABCD貼付\n二行";
     strictEqual(await field.inputValue(), mixedText);
     const mixed = [
-      { label: "日本語変換・速度：不明：", color: gray, text: "今日は" },
+      { label: "日本語変換・速度：不明：", color: looks.none, text: "今日は" },
       typedUnknown("1"),
-      { label: "直接入力・速度：普通：", color: green, text: "0" },
-      { label: "日本語変換・速度：不明：", color: gray, text: "時です" },
+      { label: "直接入力・速度：普通：", color: looks.medium, text: "0" },
+      { label: "日本語変換・速度：不明：", color: looks.none, text: "時です" },
       typedUnknown("A"),
-      { label: "直接入力・速度：遅い：", color: brown, text: "B" },
-      { label: "直接入力・速度：普通：", color: green, text: "C" },
-      { label: "直接入力・速度：速い：", color: blue, text: "D" },
-      { label: "貼り付け・速度：不明：", color: gray, text: "貼付\n二行" },
+      { label: "直接入力・速度：遅い：", color: looks.slow, text: "B" },
+      { label: "直接入力・速度：普通：", color: looks.medium, text: "C" },
+      { label: "直接入力・速度：速い：", color: looks.fast, text: "D" },
+      { label: "貼り付け・速度：不明：", color: looks.pasted, text: "貼付\n二行" },
     ];
     deepStrictEqual(await ranges(), mixed);
-    const legend = await page.locator("[data-attribute-legend] li").evaluateAll(items => items.map(item => ({
-      label: item.firstElementChild.textContent, color: getComputedStyle(item.firstElementChild).color,
-    })));
-    // 各範囲の前の文字と色が、凡例の見本と一対一で対応する。
+    const legend = await readLegend(page);
+    // 各範囲の前の文字は凡例のただ1つの見た目の区分に属し、範囲はその見本と同じ見た目で描かれる。
     for (const item of mixed) {
-      deepStrictEqual(legend.filter(entry => `${entry.label}：` === item.label && entry.color === item.color).length, 1, item.label);
+      const groups = legend.filter(group => group.labels.includes(item.label.slice(0, -1)));
+      strictEqual(groups.length, 1, item.label);
+      strictEqual(groups[0].look, item.color, item.label);
     }
-    // 表示が証明や心情の診断ではない旨を画面で確認できる。
+    // 表示が証明や心情の診断ではない旨を、本文欄の「詳しく」と「入力の特徴」の画面で確認できる。
+    const editorDetails = page.locator('[data-attribute-toggle="editor"] [data-attribute-details]');
+    await editorDetails.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
+    await editorDetails.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
     await page.locator('[data-view-button="attributes"]').click();
-    await page.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
-    await page.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
+    const attributes = page.locator('[data-view="attributes"]');
+    await attributes.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
+    await attributes.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
     await page.locator('[data-view-button="documents"]').click();
     await field.focus();
 

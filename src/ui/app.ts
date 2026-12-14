@@ -16,9 +16,7 @@ import { HttpPublications } from "../infrastructure/http-publications.ts";
 import { mountFeed } from "./publications/feed-view.ts";
 import { mountProfile } from "./publications/profile-view.ts";
 import { mountPublicationControls } from "./publications/publication-controls.ts";
-import { createAttributeView, getAttributeSegments } from "./editor/attribute-view.ts";
-import { findAttributeCategory } from "./editor/attribute-style.ts";
-import { renderMarkdown } from "./publications/markdown-view.ts";
+import { createReaderBody } from "./publications/article-view.ts";
 
 export interface AppOptions {
   auth?: AuthService;
@@ -123,16 +121,10 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       const title = dom.createElement("h2"); title.textContent = article.title.trim() || "無題の記事";
       const meta = dom.createElement("p"); meta.className = "article-card__meta"; meta.textContent = `${article.author} · ${new Date(article.publishedAt).toLocaleDateString("ja-JP")}`;
       const tags = dom.createElement("p"); tags.textContent = article.tags.map(tag => `#${tag}`).join(" ");
-      const document = { id: article.id, title: article.title, text: article.text, spans: article.spans, updatedAt: article.publishedAt };
-      const content = renderMarkdown(dom, article.text);
-      const coloredSource = dom.createElement("p"); coloredSource.className = "article-body";
-      for (const segment of getAttributeSegments(document)) {
-        const span = dom.createElement("span"); span.textContent = segment.text; span.style.color = findAttributeCategory(segment.kind, segment.speed).color; coloredSource.append(span);
-      }
+      // 本文は Markdown を描画したまま、右上の切り替えで入力の色を付ける。本文の下に色付きの別の表示は置かない。
+      const body = createReaderBody(dom); body.render({ text: article.text, spans: article.spans });
       const author = dom.createElement("p"); author.className = "article-author"; author.textContent = article.authorBio ? `${article.author}：${article.authorBio}` : article.author;
-      const details = dom.createElement("details"); const summary = dom.createElement("summary"); summary.textContent = "入力の特徴を見る";
-      details.append(summary, coloredSource, createAttributeView(document));
-      articleRoot.replaceChildren(meta, title, tags, content, author, details);
+      articleRoot.replaceChildren(meta, title, tags, body.element, author);
     } catch (error) {
       if (revision !== articleRevision) return;
       if (error instanceof Error && error.message === "見つかりません") articleRoot.textContent = "記事が見つからないか、公開が停止されています。";
@@ -178,21 +170,26 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     });
     const previewButton = dom.createElement("button"); previewButton.type = "button"; previewButton.textContent = "Markdown プレビュー"; previewButton.setAttribute("aria-expanded", "false");
     const preview = dom.createElement("section"); preview.className = "markdown-preview"; preview.hidden = true; preview.setAttribute("aria-label", "Markdown プレビュー");
+    // プレビューも公開記事と同じ部品で描き、右上の切り替えで入力の色を付ける（初期値は単色）。
+    // 本文欄の切り替えと同じ画面に並ぶので、読み上げの名前で区別する。
+    const previewBody = createReaderBody(dom, { label: "プレビューの入力の色" }); preview.append(previewBody.element);
     let editorState = state;
+    const renderPreview = (): void => { const current = editorState.document; previewBody.render({ text: current?.text ?? "", spans: current?.spans ?? [] }); };
     previewButton.addEventListener("click", () => {
       preview.hidden = !preview.hidden; previewButton.setAttribute("aria-expanded", String(!preview.hidden));
-      if (!preview.hidden) preview.replaceChildren(renderMarkdown(dom, editorState.document?.text ?? ""));
+      if (!preview.hidden) renderPreview();
     });
     tools.controls.append(previewButton, preview);
     const publicationControls = publications ? mountPublicationControls(tools.controls, publications, state, () => feed.reload(), () => !tools.isBusy() && !editor.inRecovery()) : null;
     attributeEmpty.hidden = true;
-    const own = editorRoot.querySelector<HTMLButtonElement>("button");
+    // 編集画面自身の保存ボタンは隠し、文書管理の保存ボタンだけを出す。最初のボタンは入力の色の切り替えなので名指しで探す。
+    const own = editorRoot.querySelector<HTMLButtonElement>("[data-editor-save]");
     if (own) own.hidden = true;
     // 開いたらすぐ本文を入力できるよう、フォーカスを本文へ移す。
     editorRoot.querySelector<HTMLTextAreaElement>("textarea")?.focus();
     return {
-      update(next): void { editorState = next; editor.update(next); publicationControls?.update(next); if (!preview.hidden) preview.replaceChildren(renderMarkdown(dom, next.document?.text ?? "")); },
-      destroy(): void { publicationControls?.destroy(); editor.destroy(); },
+      update(next): void { editorState = next; editor.update(next); publicationControls?.update(next); if (!preview.hidden) renderPreview(); },
+      destroy(): void { publicationControls?.destroy(); previewBody.destroy(); editor.destroy(); },
       canSave(): boolean { return !editor.inRecovery(); },
     };
   };

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { readRanges } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
@@ -56,10 +57,11 @@ export async function openApp(t, { permissions = [] } = {}) {
       if (!element || element === document.body) return "body";
       return element.getAttribute("aria-label") ?? element.labels?.[0]?.textContent ?? element.textContent;
     });
-    /** 範囲ごとの表示（前の文字、計算された色、本文）を読む。凡例とは別の一覧。 */
-    const ranges = () => page.locator("ol > li").evaluateAll(items => items.map(item => ({
-      label: item.firstElementChild.textContent, color: getComputedStyle(item.lastElementChild).color, text: item.lastElementChild.textContent,
-    })));
+    /**
+     * 本文欄の右上の「詳しく」を開き、範囲ごとの表示（前の文字、計算された見た目、本文）を読む。凡例とは別の一覧。
+     * 見た目は tests/browser/attribute-helpers.mjs の looks と同じ形（貼り付けは「文字色 on 背景色」）。
+     */
+    const ranges = () => readRanges(page);
     const setTime = (time) => page.evaluate(value => { window.time = value; }, time);
     return { page, context, origin, mount, focused, ranges, setTime, close };
   } catch (error) {

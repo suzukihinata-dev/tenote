@@ -1,21 +1,52 @@
 import { HttpSharing } from "../../infrastructure/http-sharing.ts";
-import { createAttributeView } from "../editor/attribute-view.ts";
+import { createReaderBody } from "../publications/article-view.ts";
 
-/** 共有文書を読み取り専用で表示する。文字列を HTML として扱わない。 */
+/** 共有ページの冒頭に示す説明。閲覧専用であることと、色が証明ではないことを最初に伝える。 */
+export const SHARED_NOTE = "共有された執筆の記録です。閲覧専用です。色は証明ではありません。";
+
+/**
+ * 共有された記事を読み取り専用で表示する。公開記事ページと同じ外枠（ロゴ・枠）、Markdown の描画、
+ * 本文の右上の入力の色の切り替えを使う。読み込み中・見つからない・失敗の表示も同じ枠の中に出す。
+ * 文字列を HTML として扱わない。
+ */
 export function mountSharedView(root: HTMLElement, service: HttpSharing, token: string): void {
   const dom = root.ownerDocument;
   const main = dom.createElement("main");
-  const status = dom.createElement("p"); status.setAttribute("role", "status"); status.textContent = "共有文書を読み込み中…";
-  main.append(status); root.replaceChildren(main);
+  main.className = "shell";
+  const header = dom.createElement("header");
+  header.className = "app-header";
+  const top = dom.createElement("div");
+  top.className = "header-top";
+  const logo = dom.createElement("h1");
+  const home = dom.createElement("a");
+  // ハッシュを除いた同じページ（本番では / のフィード）へ戻る。共有リンクの値は残さない。
+  const location = dom.defaultView?.location;
+  home.href = location ? `${location.pathname}${location.search}` : "/";
+  home.textContent = "tenote";
+  logo.append(home);
+  top.append(logo);
+  header.append(top);
+  const panel = dom.createElement("section");
+  panel.className = "documents-panel shared-panel";
+  panel.setAttribute("aria-label", "共有された記事");
+  const status = dom.createElement("p");
+  status.setAttribute("role", "status");
+  status.textContent = "共有文書を読み込み中…";
+  panel.append(status);
+  main.append(header, panel);
+  root.replaceChildren(main);
   void (async () => {
     try {
       const shared = await service.resolve(token);
       if (!shared) { status.textContent = "共有文書が見つからないか、公開が停止されています。"; return; }
-      const heading = dom.createElement("h1"); heading.textContent = shared.title.trim() || "無題の文書";
-      const text = dom.createElement("p"); text.style.whiteSpace = "pre-wrap"; text.textContent = shared.text;
-      const note = dom.createElement("p"); note.textContent = "共有文書は閲覧専用です。";
-      const attributes = createAttributeView({ id: "shared", ...shared, updatedAt: "2026-01-01T00:00:00.000Z" });
-      main.replaceChildren(heading, note, text, attributes);
+      const note = dom.createElement("p");
+      note.className = "shared-note";
+      note.textContent = SHARED_NOTE;
+      const heading = dom.createElement("h2");
+      heading.textContent = shared.title.trim() || "無題の文書";
+      const reader = createReaderBody(dom);
+      reader.render({ text: shared.text, spans: shared.spans });
+      panel.replaceChildren(note, heading, reader.element);
     } catch { status.textContent = "共有文書を読み込めませんでした。"; }
   })();
 }

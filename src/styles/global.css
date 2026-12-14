@@ -27,7 +27,7 @@ button, input, textarea { font: inherit; }
 button { min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid #b9c9bc; border-radius: .55rem; background: #fffefa; color: #263832; cursor: pointer; }
 button:hover:not(:disabled) { background: #edf3eb; border-color: #648574; }
 button:disabled { opacity: .55; cursor: not-allowed; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
 input { min-width: 0; padding: .65rem .75rem; border: 1px solid #aabdb0; border-radius: .5rem; background: white; color: #263832; }
 label { font-weight: 650; }
 [data-auth] form { display: grid; gap: .8rem; max-width: 26rem; }
@@ -86,7 +86,6 @@ label { font-weight: 650; }
 .article-card__excerpt { color: #53665c; font-size: .9rem; flex: 1; }
 .article-card__tags { display: flex; flex-wrap: wrap; gap: .35rem; }
 .article-card__tags button { min-height: 0; padding: .2rem .45rem; border: 0; background: #e8eee6; font-size: .78rem; }
-.article-body { white-space: pre-wrap; line-height: 1.9; }
 [data-feed-more] { margin-top: 1.5rem; }
 .profile-settings { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #cbd8cc; }
 .profile-settings form { display: grid; gap: .75rem; max-width: 30rem; }
@@ -110,3 +109,80 @@ label { font-weight: 650; }
 .markdown-body blockquote { margin-left: 0; padding-left: 1rem; border-left: .2rem solid #9fb4a4; }
 .markdown-body a { color: #245d48; text-decoration: underline; }
 .article-author { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #dce4db; }
+
+/*
+ * 入力の色（入力属性の見た目）。値は src/ui/editor/attribute-style.ts の attributeTones と同じにする
+ * （tests/attribute-legend.test.ts で照合する）。色は祖先が data-attribute-colors="on" のときだけ付け、
+ * 「単色」では本文と同じ見た目にする。どちらでも文字の大きさや行の高さは変えない（余白も付けない）ため、
+ * 切り替えで見出しやリストの位置が動かず、エディターの色の層と本文欄の文字もずれない。
+ */
+:root {
+  --attr-fast: #1d4ed8;
+  --attr-medium: #166534;
+  --attr-slow: #92400e;
+  --attr-pasted: #263832;
+  --attr-pasted-background: #fde68a;
+  --attr-pasted-underline: #b45309;
+}
+[data-attribute-colors="on"] .attr--fast { color: var(--attr-fast); }
+[data-attribute-colors="on"] .attr--medium { color: var(--attr-medium); }
+[data-attribute-colors="on"] .attr--slow { color: var(--attr-slow); }
+[data-attribute-colors="on"] .attr--pasted {
+  color: var(--attr-pasted); background-color: var(--attr-pasted-background);
+  text-decoration-line: underline; text-decoration-thickness: 2px; text-decoration-color: var(--attr-pasted-underline); text-underline-offset: .2em;
+}
+/*
+ * 入力の色の切り替え。1行目に「詳しく」と切り替え（エディターでは左に「本文」のラベル）、色付きのときだけ2行目に
+ * 1行の凡例、開いたときだけ「詳しく」の中身を置く。単色のときは凡例を出さない（本文の上に空いた帯を作らない）。
+ * 「詳しく」は単色のときも場所を残して見えなくする（visibility）。1行目の幅と折り返しが状態で変わらないので、
+ * 切り替えのボタンは押しても動かない。色付きにすると、凡例の分だけ本文が下がる。
+ * 幅の狭い枠では、状態の文字を省いて1行目に収める（コンテナークエリー）。
+ */
+.attribute-toggle { display: grid; gap: .4rem; margin: 0 0 .75rem; min-width: 0; container-type: inline-size; }
+.attribute-toggle__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .5rem; }
+.attribute-toggle__lead { flex: 0 0 auto; margin-right: auto; white-space: nowrap; }
+.attribute-toggle[data-attribute-state="off"] .attribute-more { visibility: hidden; }
+.attribute-toggle[data-attribute-state="off"] .attribute-legend-line { display: none; }
+.attribute-more { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: 0 .6rem; border-color: transparent; background: transparent; color: #345f4b; font-size: .9rem; font-weight: 650; white-space: nowrap; }
+/* 開閉の印は文字ではなく枠線で描く（文字にすると読み上げの名前に入るため）。閉じているときは右向き、開いているときは下向き。 */
+.attribute-more__marker { width: .45em; height: .45em; border-right: .14em solid currentColor; border-bottom: .14em solid currentColor; transform: translateX(-.08em) rotate(-45deg); transition: transform .15s; }
+.attribute-more[aria-expanded="true"] .attribute-more__marker { transform: translateY(-.12em) rotate(45deg); }
+.attribute-switch { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem .85rem .35rem .6rem; border-radius: 999px; font-size: .9rem; font-weight: 650; white-space: nowrap; }
+/*
+ * 溝とつまみ。単色は白い溝に濃い枠とつまみ、色付きは濃い溝に白いつまみ。枠とつまみは、ボタンの背景（通常 #fffefa、
+ * ホバー #edf3eb）に対して 4.5:1 以上あり、状態の文字を省く狭い枠でも、つまみの位置と溝の塗りで状態が分かる（3:1 以上）。
+ */
+.attribute-switch__track { position: relative; flex: none; width: 2.4rem; height: 1.4rem; border: 2px solid #5f7266; border-radius: 999px; background: #fffefa; transition: background-color .15s, border-color .15s; }
+.attribute-switch__thumb { position: absolute; top: 2px; left: 2px; width: calc(1.4rem - 8px); height: calc(1.4rem - 8px); border-radius: 50%; background: #5f7266; transition: transform .15s, background-color .15s; }
+.attribute-switch[aria-checked="true"] .attribute-switch__track { border-color: #345f4b; background: #345f4b; }
+.attribute-switch[aria-checked="true"] .attribute-switch__thumb { background: #fffefa; transform: translateX(1rem); }
+/* 「色付き」と「単色」を同じ場所に重ね、長い方の幅を常に取る。押してもボタンの幅とつまみの位置が変わらない。 */
+.attribute-switch__state { display: inline-grid; justify-items: start; color: #53665c; font-size: .8rem; font-weight: 400; }
+.attribute-switch__state > span { grid-area: 1 / 1; }
+.attribute-switch[aria-checked="true"] [data-attribute-switch-state="off"],
+.attribute-switch[aria-checked="false"] [data-attribute-switch-state="on"] { visibility: hidden; }
+@container (max-width: 19.5rem) {
+  .attribute-switch__state { display: none; }
+}
+.attribute-legend-line { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin: 0; color: #53665c; font-size: .85rem; line-height: 1.6; }
+.attribute-legend-line .attr { font-weight: 700; }
+.attribute-details { display: grid; gap: .25rem; padding: .25rem 0 .5rem; font-size: .9rem; }
+.attribute-details h3 { margin: .5rem 0 .25rem; font-size: .95rem; }
+.attribute-details ul { margin: 0; padding-left: 1.25rem; }
+[data-attribute-legend] > ul > li { margin: .2rem 0; }
+[data-attribute-legend] > ul > li > .attr { font-weight: 700; }
+.attribute-ranges { max-height: 18rem; overflow: auto; margin: 0; padding: .5rem .75rem .5rem 2.25rem; border: 1px solid #dce4db; border-radius: .5rem; background: #fffefa; }
+.attribute-ranges li + li { margin-top: .2rem; }
+.workspace-editor .attribute-toggle__lead label { margin: 0; }
+.workspace-editor .attribute-switch, .workspace-editor .attribute-more { margin: 0; }
+.editor-text-surface { margin-bottom: 1rem; }
+.app-header h1 a { color: inherit; text-decoration: none; }
+.shared-note { margin: 0 0 1rem; padding: .6rem .9rem; border-left: .25rem solid #9fb4a4; border-radius: .25rem; background: #eef3ec; color: #345f4b; font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) {
+  .attribute-switch__track, .attribute-switch__thumb, .attribute-more__marker { transition: none; }
+}
+@media (forced-colors: active) {
+  .attribute-switch__track { border-color: CanvasText; background: Canvas; forced-color-adjust: none; }
+  .attribute-switch__thumb { background: CanvasText; forced-color-adjust: none; }
+  .attribute-switch[aria-checked="true"] .attribute-switch__track { background: Highlight; }
+}

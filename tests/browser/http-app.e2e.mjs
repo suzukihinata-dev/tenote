@@ -136,7 +136,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "ログアウト", exact: true }).click();
     await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
     await mount();
-    await page.getByText("共有文書は閲覧専用です。").waitFor();
+    await page.getByText("共有された執筆の記録です。閲覧専用です。色は証明ではありません。").waitFor();
     strictEqual(await page.getByRole("heading", { name: "文章" }).count(), 1);
     await page.getByText("hello again", { exact: true }).first().waitFor();
     strictEqual(await page.getByRole("button", { name: "保存", exact: true }).count(), 0);

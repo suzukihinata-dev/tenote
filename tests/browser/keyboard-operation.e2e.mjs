@@ -3,7 +3,7 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
 
 test("キーボードだけで文書の作成・編集・保存・削除と表示の確認・書き出し・ログアウトを行える", { timeout: 60000 }, async (t) => {
-  const { page, mount, focused, ranges, close } = await openApp(t);
+  const { page, mount, focused, close } = await openApp(t);
   try {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
     const field = page.getByLabel("本文");
@@ -40,12 +40,14 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press(`${modifier}+Shift+z`);
     strictEqual(await field.inputValue(), "abc");
 
-    // 表示の確認は文字で行える。見出しから限界・凡例へ移動でき、各範囲の前に区分が書かれている。
+    // 表示の確認は文字で行える。見出しから限界・凡例・範囲へ移動でき、各範囲の前に区分が書かれている。
     await page.locator('[data-view-button="attributes"]').focus();
     await page.keyboard.press("Enter");
     deepStrictEqual(await page.getByRole("heading").allTextContents(),
-      ["tenote", "入力の特徴", "表示の限界", "範囲ごとの表示", "凡例"]);
-    const shown = await ranges();
+      ["tenote", "入力の特徴", "表示の限界", "凡例", "範囲ごとの表示"]);
+    const shown = await page.locator('[data-view="attributes"] [data-attribute-ranges] > li').evaluateAll(items => items.map(item => ({
+      label: item.firstElementChild.textContent, text: item.lastElementChild.textContent,
+    })));
     strictEqual(shown.map(item => item.text).join(""), "abc");
     strictEqual(shown[0].label, "直接入力・速度：不明：");
     for (const item of shown.slice(1)) strictEqual(/^直接入力・速度：(速い|普通|遅い|不明)：$/.test(item.label), true);
@@ -61,11 +63,39 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press("Enter");
     strictEqual(await (await download).suggestedFilename(), "無題.txt");
 
-    // タイトルを入力し、Tab で「保存」へ移動して Enter で保存する。
+    // 本文欄の右上の「詳しく」と「入力の色」にも Tab で移れる。
+    // 切り替えは Space と Enter で操作でき、本文は変えない。「詳しく」は Enter で開閉する。
     await back("本文");
+    await back("入力の色");
+    await back("詳しく（入力の色）");
+    const more = page.getByRole("button", { name: "詳しく（入力の色）", exact: true });
+    await page.keyboard.press("Enter");
+    strictEqual(await more.getAttribute("aria-expanded"), "true");
+    await page.getByRole("heading", { name: "表示の限界" }).waitFor();
+    await page.keyboard.press("Enter");
+    strictEqual(await more.getAttribute("aria-expanded"), "false");
+    await tab("入力の色");
+    const colors = page.getByRole("switch", { name: "入力の色", exact: true });
+    strictEqual(await colors.getAttribute("aria-checked"), "true");
+    await page.keyboard.press("Space");
+    strictEqual(await colors.getAttribute("aria-checked"), "false");
+    // 単色にすると「詳しく」は隠れ、Tab の移動先にも入らない。
+    await tab("本文");
+    await back("入力の色");
+    await back("タイトル");
+    await tab("入力の色");
+    await page.keyboard.press("Enter");
+    strictEqual(await colors.getAttribute("aria-checked"), "true");
+    strictEqual(await focused(), "入力の色");
+    strictEqual(await field.inputValue(), "abc");
+
+    // タイトルを入力し、Tab で「保存」へ移動して Enter で保存する。
+    await back("詳しく（入力の色）");
     await back("タイトル");
     await page.keyboard.type("鍵盤の文書");
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
+    await tab("詳しく（入力の色）");
+    await tab("入力の色");
     await tab("本文");
     await tab("テキストを書き出す");
     await tab("保存");
@@ -74,7 +104,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "保存");
 
     // 一覧へ戻り、Enter で別の文書を作る。本文でショートカットを押しても保存できる。
-    await back("タイトル", 3);
+    await back("タイトル", 5);
     await back("「鍵盤の文書」を削除");
     await back("鍵盤の文書");
     await back("新しい文書");
@@ -87,7 +117,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "本文");
 
     // 一覧の「削除」を Enter で押すと確認になり、取り消せる。フォーカスは確認のボタンへ移る。
-    await back("タイトル");
+    await back("タイトル", 3);
     await back("「鍵盤の文書」を削除");
     await page.keyboard.press("Enter");
     await page.getByText("「鍵盤の文書」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
@@ -107,7 +137,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
     await page.keyboard.type("x");
-    await back("タイトル");
+    await back("タイトル", 3);
     await back("「無題の文書」を削除");
     await back("無題の文書");
     await back("新しい文書");
@@ -121,7 +151,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
 
     // Shift+Tab で「ログアウト」へ戻り、Enter でログアウトする。確認をキャンセルすると編集は保たれる。
     await page.keyboard.type("next");
-    await back("タイトル");
+    await back("タイトル", 3);
     await back("「無題の文書」を削除");
     await back("無題の文書");
     await back("新しい文書");

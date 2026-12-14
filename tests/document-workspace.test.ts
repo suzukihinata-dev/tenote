@@ -10,6 +10,17 @@ import type { Result, TenoteDocument } from "../src/contracts/document.ts";
 import type { CheckedDeleteResult } from "../src/core/checked-document-repository.ts";
 
 const delay = () => new Promise((resolve) => setTimeout(resolve, 10));
+/**
+ * 条件がそろうまで待つ。保存先（fake-indexeddb）の応答にかかる時間は実行環境の負荷で変わるため、
+ * 結果を確かめる前に固定の時間だけ待つと、全体の実行時にまれに失敗する。
+ */
+async function until(condition: () => boolean | Promise<boolean>, message: string, timeout = 5000): Promise<void> {
+  const deadline = Date.now() + timeout;
+  while (!(await condition())) {
+    if (Date.now() > deadline) throw new Error(`次の状態になりませんでした：${message}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 test("一覧、保存、再編集、削除を保存先と結び、未保存時の切り替えを確認する", async () => {
   const window = new Window();
@@ -29,34 +40,35 @@ test("一覧、保存、再編集、削除を保存先と結び、未保存時�
     },
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
+  const listed = (name: string): boolean => Array.from(root.querySelectorAll("button")).some((item) => item.textContent === name);
   await workspace.refresh();
   button("新しい文書").click();
   change!({ ...current!, title: "一つ目", text: "文", spans: [{ start: 0, end: 1, kind: "typed", speed: "fast" }] });
   button("新しい文書").click();
   strictEqual(current!.id, "1");
   button("保存").click();
-  await delay();
-  strictEqual(root.textContent?.includes("保存しました"), true);
+  // 保存の完了を示した後に一覧を読み直すので、一覧に並ぶまで待つ。
+  await until(() => root.textContent?.includes("保存しました") === true && listed("一つ目"), "一つ目を保存して一覧に並べる");
   button("新しい文書").click();
   change!({ ...current!, title: "二つ目", text: "二" });
   button("保存").click();
-  await delay();
+  await until(() => listed("二つ目") && listed("一つ目"), "二つ目を保存して一覧に並べる");
   strictEqual((await repo.list()).ok, true);
   button("一つ目").click();
-  await delay();
+  await until(() => current?.id === "1", "一つ目を開く");
   strictEqual(current!.text, "文");
   strictEqual(current!.spans[0].speed, "fast");
   change!({ ...current!, text: "変更" });
+  // 破棄を確かめて断ると切り替えない。起きないことを確かめるため、ここは短く待つ。
   button("二つ目").click();
   await delay();
   strictEqual(current!.id, "1");
   allowDiscard = true;
   button("二つ目").click();
-  await delay();
-  strictEqual(current!.id, "2");
+  await until(() => current?.id === "2", "破棄を認めて二つ目を開く");
   root.querySelector<HappyButton>('[aria-label="「一つ目」を削除"]')!.click();
   button("削除する").click();
-  await delay();
+  await until(async () => !(await repo.get("1")).ok && !listed("一つ目"), "一つ目を削除して一覧から外す");
   strictEqual((await repo.get("1")).ok, false);
   strictEqual(current!.id, "2");
   await window.happyDOM.close();

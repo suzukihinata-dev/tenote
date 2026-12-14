@@ -1,11 +1,12 @@
 import { test } from "node:test";
-import { deepStrictEqual, ok, strictEqual } from "node:assert";
+import { deepStrictEqual, notStrictEqual, ok, strictEqual } from "node:assert";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
+import { looks } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
@@ -44,7 +45,7 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     strictEqual(await field.inputValue(), "aa今日bb");
     await settled(`entry.value === "aa今日bb" && entry.ranges.length === 5`);
     // このページには記録の一覧もあるため、アプリ本体の範囲の表示だけを読む。
-    const shown = await page.locator("[data-attributes] ol > li").allTextContents();
+    const shown = await page.locator("[data-attributes] [data-attribute-ranges] > li").allTextContents();
     // 確定した文字は日本語変換、その前後に直接入力した文字は直接入力として、区別して表示される。
     deepStrictEqual(shown.map(text => text.slice(text.lastIndexOf("：") + 1)), ["a", "a", "今日", "b", "b"]);
     const labels = shown.map(text => text.slice(0, text.lastIndexOf("：") + 1));
@@ -53,6 +54,17 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     // 確定や最初の入力の直後は前の入力がないため速度不明になる。
     strictEqual(labels[0], "直接入力・速度：不明：");
     strictEqual(labels[3], "直接入力・速度：不明：");
+    // 本文欄の色の層は、本番と同じ全体のスタイルで色を付ける（このページで速度の色や貼り付けのハイライトが消えないこと）。
+    // 続けて打った文字は速度を測れるので、その範囲は本文の色（色なし）ではなく、区分の文字色で描かれる。
+    const layer = await page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
+      tone: /attr--(\w+)/.exec(item.className)?.[1], color: getComputedStyle(item).color, text: item.textContent,
+    })));
+    const measured = layer.filter(item => ["fast", "medium", "slow"].includes(item.tone));
+    ok(measured.length > 0, JSON.stringify(layer));
+    for (const item of measured) {
+      strictEqual(item.color, looks[item.tone], JSON.stringify(item));
+      notStrictEqual(item.color, looks.none, JSON.stringify(item));
+    }
 
     // 保存して再読み込みして開くと表示が復元され、記録には読み込みと状態が追加で残る。
     await page.getByLabel("タイトル").fill("手動確認");

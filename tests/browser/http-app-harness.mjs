@@ -47,11 +47,14 @@ export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, 
       if (!focusMode) params.set("focusMode", "false");
       return `${origin}/tests/browser/http-app.html?${params}${hash ? `#${hash.replace(/^#/, "")}` : ""}`;
     };
-    /** 模擬 API の状態を消し、指定の状態で画面を開き直す。 */
+    /**
+     * 模擬 API の状態と画面の設定（入力の色の切り替えなど localStorage に残すもの）を消し、指定の状態で画面を開き直す。
+     * 前に開いた画面の設定が残らないので、撮影や試験の結果が開く順序に左右されない。
+     */
     const open = async (hash = "", options = {}, target = page) => {
       // 同じ URL への移動は再読み込みにならないことがあるため、状態を消してから読み込み直す。
       await target.goto(url(hash, options));
-      await target.evaluate(() => sessionStorage.clear());
+      await target.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });
       await target.reload();
       await target.locator(".app-header, main").first().waitFor();
     };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getAttributeSegments } from "../src/ui/editor/attribute-view.ts";
+import { categoriesByPosition, getAttributeSegments } from "../src/ui/editor/attribute-view.ts";
 import type { TenoteDocument } from "../src/contracts/document.ts";
 
 const base: TenoteDocument = { id: "1", title: "", text: "", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" };
@@ -73,4 +73,17 @@ test("重複または範囲外の属性を表示しない", () => {
   assert.throws(() => getAttributeSegments({ ...base, text: "abc", spans: [span, span] }));
   assert.throws(() => getAttributeSegments({ ...base, text: "a", spans: [span] }));
   assert.throws(() => getAttributeSegments({ ...base, text: "abc", spans: [{ ...span, start: 0.5 }] }));
+});
+
+test("本文の各位置の区分を引ける。壊れた属性の文書は推測せず、すべての位置を入力元不明にする", () => {
+  const labels = (data: Pick<TenoteDocument, "text" | "spans">) => categoriesByPosition(data).map((item) => item.label);
+  assert.deepEqual(labels({ text: "aあ😀", spans: [
+    { start: 0, end: 1, kind: "typed", speed: "fast" },
+    { start: 1, end: 2, kind: "ime", speed: "slow" },
+  ] }), ["直接入力・速度：速い", "日本語変換・速度：遅い", "入力元不明・速度：不明", "入力元不明・速度：不明"]);
+  // 書記素の途中で属性が変わる文字は、その文字全体を不明にする（getAttributeSegments と同じ扱い）。
+  assert.deepEqual(labels({ text: "😀", spans: [{ start: 0, end: 1, kind: "typed", speed: "fast" }, { start: 1, end: 2, kind: "pasted", speed: "unknown" }] }),
+    ["入力元不明・速度：不明", "入力元不明・速度：不明"]);
+  assert.deepEqual(labels({ text: "ab", spans: [{ start: 0, end: 3, kind: "typed", speed: "fast" }] }), ["入力元不明・速度：不明", "入力元不明・速度：不明"]);
+  assert.deepEqual(labels({ text: "", spans: [] }), []);
 });
