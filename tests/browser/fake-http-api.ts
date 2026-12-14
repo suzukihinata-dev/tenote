@@ -1,3 +1,4 @@
+import { createExcerpt } from "../../src/core/excerpt.ts";
 import type { TenoteDocument, TextSpan } from "../../src/contracts/document.ts";
 import type { DocumentTransport } from "../../src/infrastructure/http-document-repository.ts";
 
@@ -31,7 +32,9 @@ export function emptyFakeApiState(): FakeApiState {
 }
 
 function excerpt(text: string): string {
-  return Array.from(text.replace(/\s+/gu, " ").trim()).slice(0, 140).join("");
+  // 本物のサーバーと同じく、一覧も詳細も先頭 1001 文字を読み、1000 文字を超えていれば切って渡す。
+  const chars = Array.from(text).slice(0, 1001); const cut = chars.length > 1000;
+  return createExcerpt(cut ? chars.slice(0, 1000).join("") : chars.join(""), { truncatedSource: cut });
 }
 
 function shareToken(): string {
@@ -124,7 +127,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
       return json({
         articles: page.slice(0, 20).map(id => {
           const article = state.articles[id];
-          return { id, title: article.title, excerpt: excerpt(article.text.slice(0, 1000)), author: author(state, article.owner), tags: article.tags, publishedAt: article.publishedAt };
+          return { id, title: article.title, excerpt: excerpt(article.text), author: author(state, article.owner), tags: article.tags, publishedAt: article.publishedAt };
         }),
         nextCursor: page.length > 20 ? String(offset + 20) : null,
       });

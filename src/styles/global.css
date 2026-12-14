@@ -60,19 +60,32 @@ label { font-weight: 650; }
 .feed-sidebar h2 { font-size: 1rem; }
 .feed-sidebar p { font-size: .85rem; color: #53665c; }
 [data-feed-tags] { display: flex; flex-direction: column; gap: .35rem; align-items: stretch; }
-[data-feed-tags] button { border: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
+[data-feed-tags] button { border: 1px solid transparent; background: transparent; text-align: left; overflow-wrap: anywhere; }
+/* 選択中のタグ。色だけに頼らず、太字・枠線・左の印でも分かるようにする。 */
+[data-feed-tags] button[aria-pressed="true"], .article-card__tags button[aria-pressed="true"] { background: #345f4b; border-color: #345f4b; color: #fff; font-weight: 700; }
+/* 印は見た目だけ。代替テキストを空にして、読み上げの名前に「✓」を入れない（状態は aria-pressed で伝える）。 */
+[data-feed-tags] button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }
+[data-feed-tags] button[aria-pressed="true"]:hover:not(:disabled), .article-card__tags button[aria-pressed="true"]:hover:not(:disabled) { background: #244938; border-color: #244938; }
 .feed-content { min-width: 0; }
 .feed-heading { margin-bottom: 1.5rem; }
 .feed-heading h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -.04em; }
-.eyebrow { margin: 0 0 .35rem; font-size: .7rem; font-weight: 700; letter-spacing: .15em; color: #527465; }
 .article-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
-.article-card { display: flex; flex-direction: column; min-width: 0; padding: 1.4rem; background: #fffefa; border: 1px solid #dce4db; border-radius: .85rem; }
-.article-card h3 { margin: .6rem 0; }
-.article-card__title { border: 0; padding: 0; background: transparent; text-align: left; min-height: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.article-card { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: #fffefa; border: 1px solid #dce4db; border-radius: .85rem; transition: box-shadow .15s, border-color .15s; }
+.article-card:hover { border-color: #8aa595; box-shadow: 0 .4rem 1.2rem rgba(38, 56, 50, .14); }
+/* リンクにキーボードでフォーカスしたとき、カード全体にフォーカスリングを出す。タグにフォーカスしたときは出さない。 */
+.article-card:has(.article-card__link:focus-visible) { outline: 3px solid #ba6945; outline-offset: 3px; }
+.article-card__thumb { display: flex; align-items: center; justify-content: center; height: 6.5rem; font-size: 3rem; line-height: 1; user-select: none; }
+.article-card__body { display: flex; flex: 1; flex-direction: column; padding: 1.1rem 1.4rem 1.3rem; }
+.article-card h3 { margin: 0 0 .5rem; }
+.article-card__link { color: inherit; font-size: 1.15rem; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.article-card__link:hover { text-decoration: underline; }
+.article-card__link:focus-visible { outline: none; }
+.article-card__link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
 .article-card__meta { margin: 0; color: #53665c; font-size: .8rem; }
-.article-card__excerpt { color: #53665c; font-size: .9rem; flex: 1; }
+.article-card .article-card__meta { margin: 0 0 .6rem; }
+.article-card__excerpt { margin: 0 0 .6rem; color: #53665c; font-size: .9rem; flex: 1; }
 .article-card__tags { display: flex; flex-wrap: wrap; gap: .35rem; }
-.article-card__tags button { min-height: 0; padding: .2rem .45rem; border: 0; background: #e8eee6; font-size: .78rem; }
+.article-card__tags button { position: relative; z-index: 1; min-height: 0; padding: .2rem .45rem; border: 1px solid transparent; background: #e8eee6; font-size: .78rem; }
 [data-feed-more] { margin-top: 1.5rem; }
 .profile-settings { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #cbd8cc; }
 .profile-settings form { display: grid; gap: .75rem; max-width: 30rem; }

@@ -114,7 +114,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   let articleRevision = 0;
   let profileView: { destroy(): void } | null = null;
   const publications = options.httpTransport ? new HttpPublications(options.httpTransport) : null;
-  const feed = mountFeed(feedRoot, publications, id => { navigate("article", id); });
+  const feed = mountFeed(feedRoot, publications, id => { navigate("article", id); }, () => { searchForm.reset(); });
   // ナビのボタンの絵。名前は aria-label が担い、SVG は読み上げから外す。
   const setIcon = (button: HTMLElement, name: IconName): void => { button.replaceChildren(createIcon(dom, name)); };
   setIcon(root.querySelector<HTMLElement>('[data-view-button="feed"]')!, "house");

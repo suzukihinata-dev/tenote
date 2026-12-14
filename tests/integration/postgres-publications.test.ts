@@ -60,6 +60,27 @@ test("公開記事は本人の保存で更新され、未公開や他人の文�
     assert.equal(await recovery.restore(alice, "alice-doc", "2"), "3");
     assert.equal(await articles.get("alice-doc"), null);
     assert.deepEqual(await articles.status(alice, "alice-doc"), { published: false, tags: [] });
+    // 抜粋の境界：1000 文字ちょうどは「…」なし、1001 文字は「…」あり、1000 文字目にサロゲートペアがまたがっても壊れない。
+    const excerptCases = [
+      { id: "ex-1000", text: "あ".repeat(1000), ellipsis: false },
+      { id: "ex-1001", text: "あ".repeat(1001), ellipsis: true },
+      { id: "ex-pair", text: "あ".repeat(999) + "😀" + "い", ellipsis: true }
+    ];
+    for (const item of excerptCases) {
+      assert.ok(await docs.create(alice, { ...doc, id: item.id, title: item.id, text: item.text, spans: [] }));
+      assert.equal(await articles.publish(alice, item.id, "0", []), true);
+    }
+    const listed = (await articles.list("ex-", "", 0)).articles;
+    for (const item of excerptCases) {
+      const fromList = listed.find(entry => entry.id === item.id), fromGet = await articles.get(item.id);
+      assert.ok(fromList && fromGet);
+      for (const excerpt of [fromList.excerpt, fromGet.excerpt]) {
+        assert.equal(excerpt.endsWith("…"), true, `${item.id} は 140 文字を超えるので…が付く`);
+        assert.equal(excerpt.includes("\ufffd"), false);
+      }
+      assert.equal(fromList.excerpt, fromGet.excerpt, `${item.id} は一覧と詳細で同じ抜粋`);
+    }
+    for (const item of excerptCases) assert.equal(await articles.unpublish(alice, item.id), true);
     const token = Buffer.alloc(32, 3).toString("base64url"), csrf = Buffer.alloc(32, 4).toString("base64url");
     const handler = createPublicationHttpHandler({ origin: "https://tenote.test", publications: articles, sessions: { async authenticate(value) { return value === token ? { userId: alice } : null; } } });
     const get = (path: string) => handler(new Request(`https://tenote.test${path}`));

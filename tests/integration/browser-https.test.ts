@@ -128,7 +128,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
     if (process.env.TENOTE_CAPTURE_UI) await page.screenshot({ path: "/tmp/tenote-write-preview.png", fullPage: true });
     await viewer.goto(origin); await mount(viewer);
-    if (process.env.TENOTE_CAPTURE_UI) { await viewer.getByRole("button", { name: "実通信の文書", exact: true }).waitFor(); await viewer.screenshot({ path: "/tmp/tenote-feed-preview.png", fullPage: true }); }
+    if (process.env.TENOTE_CAPTURE_UI) { await viewer.getByRole("link", { name: "実通信の文書", exact: true }).waitFor(); await viewer.screenshot({ path: "/tmp/tenote-feed-preview.png", fullPage: true }); }
     await viewer.setViewportSize({ width: 375, height: 812 });
     assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     if (process.env.TENOTE_CAPTURE_UI) await viewer.screenshot({ path: "/tmp/tenote-feed-mobile-preview.png", fullPage: true });
@@ -139,7 +139,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await viewer.getByLabel("記事検索").fill("本文の確認");
     await viewer.keyboard.press("Enter");
     await viewer.getByRole("heading", { name: "「本文の確認」の検索結果" }).waitFor();
-    await viewer.getByRole("button", { name: "実通信の文書", exact: true }).click();
+    await viewer.getByRole("link", { name: "実通信の文書", exact: true }).click();
     await viewer.locator("[data-article] .markdown-body").getByText("本文の確認", { exact: true }).waitFor();
     await viewer.getByText("公開する筆者：テスト用プロフィール", { exact: true }).waitFor();
     assert.equal((await reader.cookies()).some(cookie => cookie.name === "__Host-tenote-session"), false);

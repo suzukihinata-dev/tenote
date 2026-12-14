@@ -18,6 +18,8 @@ const openEditor = async (page, title) => {
 /** 場面ごとの操作。旧画面と新画面のどちらでも動くよう、表示名と URL で操作する。 */
 const scenes = {
   feed: { hash: "feed" },
+  "feed-card-focus": { hash: "feed", async run(page) { await page.locator(".article-card__link").first().focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); } },
+  "feed-card-hover": { hash: "feed", async run(page) { const box = await page.locator(".article-card").first().boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(300); } },
   "feed-tag": { hash: "feed", async run(page) { await page.locator("[data-feed-tags], .feed-sidebar").getByText("#日記", { exact: true }).first().click(); } },
   article: { hash: `article=${SAMPLE.walk}` },
   "article-colored": { hash: `article=${SAMPLE.walk}`, async run(page) {

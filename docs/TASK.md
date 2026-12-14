@@ -22,9 +22,6 @@
 
 デザインレビューにもとづく画面の修正（親Issue [#139](https://github.com/suzukihinata-dev/tenote/issues/139)）。R1-061 から R1-065 の順に、PR を積み重ねて進める。main へのマージと本番反映は利用者の確認後に行う。
 
-- [ ] R1-063 フィードのカード全体を押せるようにし、絵文字のサムネイルを付ける @suzukihinata-dev ([#142](https://github.com/suzukihinata-dev/tenote/issues/142))
-  - 完了条件：カードのどこを押しても記事が開き、タグは絞り込みだけを行う。記事 ID から決まる絵文字が再読み込みで変わらない。抜粋は Markdown の記号を除いた平文から作る。
-
 - [ ] R1-064 記事一覧と執筆画面の操作を整理する @suzukihinata-dev ([#143](https://github.com/suzukihinata-dev/tenote/issues/143))
   - 完了条件：「保存と共有について」をなくし、「新規作成」を一覧の一番下に置く。一覧の行を56px以下の1行にする。エディターの操作を本文の上のツールバーにまとめ、本文の太さを400にする。公開中・下書きのバッジを示す。
 
