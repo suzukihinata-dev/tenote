@@ -108,6 +108,7 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
   }
   create.addEventListener("click", () => { void (async () => {
     if (pending || disposed || !win) return;
+    const fromButton = dom.activeElement === create;
     setPending(true); status.textContent = "共有リンクを作成中…"; result.replaceChildren();
     try {
       const created = await service.create(documentId, mode.value as ShareMode);
@@ -115,8 +116,16 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
       const url = new URL(win.location.href); url.search = ""; url.hash = `share=${created.token}`;
       showCreated(url.toString());
       setPending(false); const loaded = await load();
-      if (!disposed) status.textContent = loaded ? "共有リンクを作成しました。URL は後から再表示できません。" : "共有リンクを作成しましたが、一覧を読み込めませんでした。URL は後から再表示できません。";
-    } catch { if (!disposed) { status.textContent = "共有リンクを作成できませんでした。"; setPending(false); } }
+      if (disposed) return;
+      status.textContent = loaded ? "共有リンクを作成しました。URL は後から再表示できません。" : "共有リンクを作成しましたが、一覧を読み込めませんでした。URL は後から再表示できません。";
+      // 作成のボタンは通信中に無効になりフォーカスが失われるので、作った URL の欄へ移す（欄は選択された状態になる）。
+      const active = dom.activeElement;
+      if (fromButton && (!active || active === dom.body || active === create)) result.querySelector<HTMLElement>("[data-share-url]")?.focus();
+    } catch {
+      if (disposed) return;
+      status.textContent = "共有リンクを作成できませんでした。"; setPending(false);
+      if (fromButton && dom.activeElement === dom.body) create.focus();
+    }
   })(); });
   refresh.addEventListener("click", () => { void load(); });
   void load();

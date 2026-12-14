@@ -154,7 +154,11 @@ test("行のどこを押しても記事が開き、共有・削除のアイコ�
     strictEqual(await body(page).count(), 0);
     await plan.getByText("「週末の計画」を削除しますか？ 削除後30日間は復元できます。").waitFor();
     ok((await plan.boundingBox()).height > before + 30, "確認中は2行になる");
-    strictEqual(await page.evaluate(() => document.activeElement?.textContent), "削除する");
+    // 元に戻せない操作なので最初のフォーカスは「キャンセル」。質問文は両方のボタンの説明として読み上げる。
+    strictEqual(await page.evaluate(() => document.activeElement?.textContent), "キャンセル");
+    for (const name of ["削除する", "キャンセル"]) {
+      strictEqual(await plan.getByRole("button", { name }).evaluate(button => document.getElementById(button.getAttribute("aria-describedby"))?.textContent), "「週末の計画」を削除しますか？ 削除後30日間は復元できます。");
+    }
     await plan.getByRole("button", { name: "キャンセル" }).click();
     ok(Math.abs((await plan.boundingBox()).height - before) < 1, "キャンセルで1行に戻る");
     strictEqual(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "「週末の計画」を削除");

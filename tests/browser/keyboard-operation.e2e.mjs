@@ -123,7 +123,7 @@ test("キーボードだけで記事の作成・編集・保存・削除と表�
     await page.getByText("保存しました。", { exact: true }).waitFor();
     strictEqual(await focused(), "本文");
 
-    // 一覧の「削除」を Enter で押すと確認になり、取り消せる。フォーカスは確認のボタンへ移る。
+    // 一覧の「削除」を Enter で押すと確認になり、取り消せる。元に戻せない操作なので、フォーカスは「キャンセル」へ移る。
     await back("タイトル", 3);
     await back("その他");
     await back("保存");
@@ -132,13 +132,19 @@ test("キーボードだけで記事の作成・編集・保存・削除と表�
     await back("「鍵盤の記事」を削除");
     await page.keyboard.press("Enter");
     await page.getByText("「鍵盤の記事」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
-    strictEqual(await focused(), "削除する");
-    await tab("キャンセル");
+    strictEqual(await focused(), "キャンセル");
     await page.keyboard.press("Enter");
     strictEqual(await page.getByRole("button", { name: "鍵盤の記事", exact: true }).count(), 1);
     strictEqual(await focused(), "「鍵盤の記事」を削除");
-    // もう一度押して「削除する」で確定すると一覧から消え、フォーカスは「新規作成」へ移る。
+    // もう一度押すと確認になり、Esc で取り消せる。
     await page.keyboard.press("Enter");
+    strictEqual(await focused(), "キャンセル");
+    await page.keyboard.press("Escape");
+    strictEqual(await page.getByText("「鍵盤の記事」を削除しますか？ 削除後は復元できません。", { exact: true }).count(), 0);
+    strictEqual(await focused(), "「鍵盤の記事」を削除");
+    // もう一度押し、Shift+Tab で「削除する」へ戻って確定すると一覧から消え、フォーカスは「新規作成」へ移る。
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Tab");
     strictEqual(await focused(), "削除する");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "鍵盤の記事", exact: true }).waitFor({ state: "detached" });

@@ -27,10 +27,23 @@ export function mountProfile(root: HTMLElement, service: HttpPublications) {
     event.preventDefault(); if (busy) return;
     const profile = { displayName: name.value, bio: bio.value };
     if (!validPublicProfile(profile)) { status.textContent = "表示名は50文字以内、自己紹介は500文字以内で入力してください。"; return; }
+    const fromForm = form.contains(doc.activeElement);
     pending(true); status.textContent = "保存しています…";
     void service.setProfile(profile).then(() => { if (alive) status.textContent = "保存しました。"; })
       .catch(() => { if (alive) status.textContent = "保存できませんでした。再試行してください。"; })
-      .finally(() => { if (alive) pending(false); });
+      .finally(() => {
+        if (!alive) return;
+        pending(false);
+        // 通信中に入力欄とボタンを無効にするとフォーカスが失われるので、保存のボタンへ戻す。
+        if (fromForm && (!doc.activeElement || doc.activeElement === doc.body)) submit.focus();
+      });
+  });
+  // 保存の結果の文は、入力を変えたときやプロフィール設定の外へ移ったときに消す（ほかの操作の後に古い「保存しました。」を残さない）。
+  const clearResult = (): void => { if (status.textContent === "保存しました。") status.textContent = ""; };
+  form.addEventListener("input", clearResult);
+  section.addEventListener("focusout", event => {
+    const next = event.relatedTarget as Node | null;
+    if (next && !section.contains(next)) clearResult();
   });
   return { destroy() { alive = false; root.replaceChildren(); } };
 }

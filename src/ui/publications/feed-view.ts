@@ -56,7 +56,9 @@ export function mountFeed(root: HTMLElement, service: HttpPublications | null, o
       if (!append) cards.replaceChildren();
       for (const item of result.articles) addCard(item);
       cursor = result.nextCursor; more.hidden = cursor === null;
-      status.textContent = cards.childElementCount ? "" : "該当する公開記事はありません。";
+      // 検索とタグの絞り込みでは、結果の件数も読み上げる（結果があっても画面の変化が伝わるように）。
+      const count = cards.childElementCount;
+      status.textContent = !count ? "該当する公開記事はありません。" : q || tag ? `${count}件の記事が見つかりました${cursor === null ? "" : "（続きがあります）"}。` : "";
     } catch {
       if (current !== revision) return;
       status.replaceChildren(doc.createTextNode("記事を読み込めませんでした。 "), button("再試行", () => { void load(append); }));

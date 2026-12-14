@@ -208,7 +208,8 @@ export class DocumentList {
         this.error = "";
         this.conflict = false;
         this.render();
-        this.root.querySelector<HTMLButtonElement>("[data-confirm-delete]")?.focus();
+        // 元に戻せない操作なので、最初のフォーカスは「キャンセル」に置く（アプリ内の確認ダイアログと同じ）。
+        this.root.querySelector<HTMLButtonElement>("[data-cancel-delete]")?.focus();
       });
       remove.dataset.deleteId = document.id;
       item.append(remove);
@@ -217,10 +218,13 @@ export class DocumentList {
         const confirmArea = doc.createElement("div");
         confirmArea.className = "document-list__confirm";
         const question = doc.createElement("p");
+        question.id = `delete-question-${document.id}`;
         question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
         const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
         confirm.dataset.confirmDelete = "";
         confirm.className = "button--danger";
+        // 質問文を、確認とキャンセルのボタンの説明として読み上げる。
+        confirm.setAttribute("aria-describedby", question.id);
         const cancel = this.button("キャンセル", () => {
           this.confirmingId = null;
           this.error = "";
@@ -230,6 +234,13 @@ export class DocumentList {
             .find((button) => button.dataset.deleteId === document.id)?.focus();
         });
         cancel.dataset.cancelDelete = "";
+        cancel.setAttribute("aria-describedby", question.id);
+        // Esc でキャンセルできる（確認ダイアログと同じ）。
+        confirmArea.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || cancel.disabled) return;
+          event.preventDefault();
+          cancel.click();
+        });
         confirmArea.append(question, confirm, cancel);
         item.append(confirmArea);
       }
