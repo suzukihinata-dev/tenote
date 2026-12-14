@@ -35,6 +35,8 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByRole("button", { name: "新しい文書" }).click();
     const field = page.getByLabel("本文");
+    // 範囲ごとの表示は本文欄の「詳しく」から読むため、入力の前に開く（開いている間は入力のたびに一覧が更新される）。
+    await page.locator('[data-attribute-toggle="editor"] [data-attribute-details-toggle]').click();
     await field.focus();
     await page.keyboard.type("aa");
     const protocol = await context.newCDPSession(page);
@@ -44,8 +46,8 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     await page.keyboard.type("bb");
     strictEqual(await field.inputValue(), "aa今日bb");
     await settled(`entry.value === "aa今日bb" && entry.ranges.length === 5`);
-    // このページには記録の一覧もあるため、アプリ本体の範囲の表示だけを読む。
-    const shown = await page.locator("[data-attributes] [data-attribute-ranges] > li").allTextContents();
+    // このページには記録の一覧もあるため、本文欄の「詳しく」の範囲の表示だけを読む。
+    const shown = await page.locator('[data-attribute-toggle="editor"] [data-attribute-ranges] > li').allTextContents();
     // 確定した文字は日本語変換、その前後に直接入力した文字は直接入力として、区別して表示される。
     deepStrictEqual(shown.map(text => text.slice(text.lastIndexOf("：") + 1)), ["a", "a", "今日", "b", "b"]);
     const labels = shown.map(text => text.slice(0, text.lastIndexOf("：") + 1));
@@ -78,8 +80,10 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     await page.getByRole("button", { name: "手動確認", exact: true }).click();
     await field.waitFor();
     strictEqual(await field.inputValue(), "aa今日bb");
-    // 開いた後に記録された表示が、保存前と同じであることを確かめる。
+    // 開き直した編集画面では「詳しく」が閉じているので、開いてから記録された表示が、保存前と同じであることを確かめる。
+    await page.locator('[data-attribute-toggle="editor"] [data-attribute-details-toggle]').click();
     await page.waitForFunction((count) => JSON.parse(localStorage.getItem("tenote-manual-verification-log")).filter((entry) => entry.kind === "state").length > count, statesBefore);
+    await settled(`entry.value === "aa今日bb" && entry.ranges.length === 5`);
     deepStrictEqual((await entries()).filter((entry) => entry.kind === "state").at(-1), { seq: (await entries()).length, kind: "state", at: (await entries()).at(-1).at, value: "aa今日bb", ranges: shown });
 
     // 記録をコピーすると、環境とイベント・状態をまとめた JSON がクリップボードに入る。

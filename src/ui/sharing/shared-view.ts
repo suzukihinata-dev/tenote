@@ -16,7 +16,7 @@ export function mountSharedView(root: HTMLElement, service: HttpSharing, token: 
   const header = dom.createElement("header");
   header.className = "app-header";
   const top = dom.createElement("div");
-  top.className = "header-top";
+  top.className = "header-bar";
   const logo = dom.createElement("h1");
   const home = dom.createElement("a");
   // ハッシュを除いた同じページ（本番では / のフィード）へ戻る。共有リンクの値は残さない。

@@ -10,7 +10,7 @@ export interface AuthService {
 export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
   onUserChange?: (user: AuthUser | null) => void;
   canSignOut?: () => boolean;
-} = {}): void {
+} = {}): { signOut(): void } {
   const dom = root.ownerDocument;
   const status = dom.createElement("p");
   status.setAttribute("role", "status");
@@ -101,7 +101,7 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
       }
     })();
   });
-  logout.addEventListener("click", () => {
+  function signOut(): void {
     if (busy || (options.canSignOut && !options.canSignOut())) return;
     busy = true;
     status.textContent = "ログアウトしています…";
@@ -118,7 +118,8 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
       // 押したボタンが消えるため、キーボードで操作を続けられるようにログイン欄の最初の入力欄へ移す。
       if (signedOut) email.focus();
     })();
-  });
+  }
+  logout.addEventListener("click", signOut);
   status.textContent = "ログイン状態を確認しています…";
   render();
   void (async () => {
@@ -128,4 +129,5 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
     } catch { status.textContent = "ログイン状態を確認できませんでした。接続を確認して再読み込みしてください。"; }
     finally { busy = false; render(); }
   })();
+  return { signOut };
 }

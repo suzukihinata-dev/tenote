@@ -8,15 +8,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 [hidden] { display: none !important; }
-.shell { max-width: 70rem; margin: 0 auto; padding: 3.5rem 2rem 6rem; }
-.app-header { padding: 0 0 2.5rem; border-bottom: 1px solid #ced8d0; }
+.shell { max-width: 70rem; margin: 0 auto; padding: 1rem 2rem 6rem; }
+.app-header { position: relative; padding: 0 0 .75rem; border-bottom: 1px solid #ced8d0; }
 .app-kicker { margin: 0 0 .5rem; color: #527465; font-size: .72rem; font-weight: 700; letter-spacing: .17em; }
-.app-header h1 { margin: 0; font-size: clamp(3rem, 8vw, 5rem); line-height: 1; letter-spacing: -.06em; }
 .app-header h1::after { content: "."; color: #bd714f; }
-.app-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; }
-.app-nav button { background: transparent; border-color: transparent; font-weight: 650; }
-.app-nav button[aria-current="page"] { background: #345f4b; border-color: #345f4b; color: white; }
-.app-nav button[aria-current="page"]:hover { background: #244938; }
 .account-panel, .documents-panel { margin-top: 1.5rem; padding: 1.5rem 1.75rem; border: 1px solid #dce4db; border-radius: 1rem; background: #fffefa; }
 .account-panel { background: #e8eee6; }
 h2, h3 { line-height: 1.35; }
@@ -52,8 +47,7 @@ label { font-weight: 650; }
 .workspace-editor [data-editor-controls] { margin-top: .75rem; }
 .workspace-editor [role="status"] { color: #53665c; }
 @media (max-width: 600px) {
-  .shell { padding: 2rem 1rem 4rem; }
-  .app-header { padding-bottom: 1.75rem; }
+  .shell { padding: .75rem 1rem 4rem; }
   .account-panel, .documents-panel { padding: 1.1rem; }
   .workspace-editor { padding: 1rem; }
   .document-list__open { flex-basis: 100%; }
@@ -61,13 +55,6 @@ label { font-weight: 650; }
 }
 
 /* 公開フィードと執筆画面 */
-.header-top { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
-.app-header h1 { font-size: clamp(2.1rem, 4vw, 3rem); }
-.header-search { flex: 1 1 16rem; display: flex; gap: .5rem; align-items: center; max-width: 28rem; }
-.header-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.header-search input { width: 100%; }
-.header-search button { flex: 0 0 auto; white-space: nowrap; }
-.app-nav { margin: 0 0 0 auto; }
 .feed-layout { display: grid; grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); gap: 3rem; padding-top: 2.75rem; }
 .feed-sidebar { border: 0; border-right: 1px solid #dce4db; padding: .25rem 1.5rem 1rem 0; }
 .feed-sidebar h2 { font-size: 1rem; }
@@ -95,9 +82,6 @@ label { font-weight: 650; }
 .publication-controls input { width: min(100%, 32rem); }
 .publication-controls p { font-size: .9rem; }
 @media (max-width: 720px) {
-  .header-top { gap: .75rem; }
-  .header-search { order: 3; max-width: none; flex-basis: 100%; }
-  .app-nav { margin-left: auto; }
   .feed-layout { grid-template-columns: 1fr; gap: 1.5rem; padding-top: 1.5rem; }
   .feed-sidebar { border-right: 0; border-bottom: 1px solid #dce4db; padding: 0 0 1rem; }
   [data-feed-tags] { flex-direction: row; flex-wrap: wrap; }
@@ -185,4 +169,54 @@ label { font-weight: 650; }
   .attribute-switch__track { border-color: CanvasText; background: Canvas; forced-color-adjust: none; }
   .attribute-switch__thumb { background: CanvasText; forced-color-adjust: none; }
   .attribute-switch[aria-checked="true"] .attribute-switch__track { background: Highlight; }
+}
+
+/*
+ * ヘッダー。ロゴ、ナビのアイコン、検索を1行に並べる（折り返さない）。ナビは文字ではなく aria-label を持つアイコンのボタンで、
+ * 押せる範囲は 44×44px 以上。現在のページは aria-current と淡い緑の背景で示す（濃い塗りつぶしにしない）。
+ */
+.header-bar { display: flex; align-items: center; gap: .25rem; min-height: 3.5rem; }
+.app-header h1 { margin: 0 auto 0 0; font-size: clamp(1.5rem, 5vw, 1.9rem); line-height: 1; letter-spacing: -.06em; white-space: nowrap; }
+.app-header h1::after { content: "."; color: #bd714f; }
+.app-header h1 a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.app-nav { display: flex; align-items: center; gap: .25rem; margin: 0; }
+.account-area { position: relative; }
+.icon-button { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0; border-color: transparent; background: transparent; color: #345f4b; }
+.icon-button .icon { width: 1.4rem; height: 1.4rem; pointer-events: none; }
+.icon-button:hover:not(:disabled) { background: #edf3eb; border-color: transparent; }
+.icon-button[aria-current="page"], .icon-button[data-section-current] { background: #dcebdf; border-color: #b9cfbf; color: #1f4a37; }
+.icon-button:focus-visible { outline: 3px solid #8f4528; outline-offset: 2px; }
+/* ツールチップ。aria-label と同じ文字を、ホバーとキーボードのフォーカスで下に出す（画面の外へはみ出さないよう右端のボタンは右寄せ）。 */
+.icon-button::after { content: attr(aria-label); position: absolute; top: calc(100% + .35rem); left: 50%; z-index: 30; padding: .25rem .55rem; border-radius: .35rem; background: #263832; color: #fff; font-size: .8rem; font-weight: 500; line-height: 1.4; white-space: nowrap; transform: translateX(-50%); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s; }
+/* ホバーで出すのは、マウスなどでホバーできる端末だけ。タッチの端末では、押した後にホバーの状態が残り、ツールチップが消えないため。 */
+.icon-button:focus-visible::after { opacity: 1; visibility: visible; }
+@media (hover: hover) {
+  .icon-button:hover::after { opacity: 1; visibility: visible; }
+}
+.icon-button[aria-expanded="true"][aria-controls="account-menu"]::after, .app-header[data-tooltip-dismissed] .icon-button::after { visibility: hidden; }
+.search-toggle::after, .header-search .icon-button::after { left: auto; right: 0; transform: none; }
+.account-menu { position: absolute; top: calc(100% + .35rem); right: 0; z-index: 40; width: max-content; min-width: 12rem; max-width: calc(100vw - 2rem); margin: 0; padding: .35rem; list-style: none; border: 1px solid #b9c9bc; border-radius: .7rem; background: #fffefa; box-shadow: 0 .5rem 1.5rem rgb(38 56 50 / .15); }
+.account-menu button { display: flex; align-items: center; gap: .6rem; width: 100%; border-color: transparent; background: transparent; text-align: left; }
+.account-menu button:hover { background: #edf3eb; }
+.account-menu .icon { flex: none; width: 1.2rem; height: 1.2rem; }
+.header-search { display: flex; align-items: center; gap: .25rem; width: min(100%, 17rem); margin-left: .5rem; }
+.header-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.header-search input { flex: 1 1 auto; width: 100%; }
+.search-toggle, .search-close { display: none; }
+.breadcrumb ol { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 1rem; padding: 0; list-style: none; color: #53665c; font-size: .9rem; }
+/* 区切りの「›」は見た目だけ。代替テキストを空にして読み上げない（階層は nav と ol で伝わる）。 */
+.breadcrumb li + li::before { content: "›"; content: "›" / ""; margin-right: .25rem; }
+.breadcrumb a { color: #245d48; }
+.breadcrumb [aria-current="page"] { color: #263832; font-weight: 650; }
+@media (max-width: 719.98px) {
+  .search-toggle { display: inline-flex; }
+  .header-search { display: none; }
+  /* 狭い幅の検索欄は、帯の上に重ねて開く（ヘッダーを2行にしない）。下のロゴとナビは見えなくし、Tab の順序からも外す。 */
+  .app-header[data-search-open] .header-search { position: absolute; inset: 0 0 .75rem; z-index: 20; display: flex; width: auto; margin: 0; background: #f4f3ed; }
+  .app-header[data-search-open] .search-close { display: inline-flex; }
+  .app-header[data-search-open] h1, .app-header[data-search-open] .app-nav, .app-header[data-search-open] .search-toggle { visibility: hidden; }
+}
+@media (max-width: 380px) {
+  .header-bar { gap: 0; }
+  .app-nav { gap: 0; }
 }

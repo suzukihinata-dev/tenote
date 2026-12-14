@@ -7,6 +7,8 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
   const win = dom.defaultView;
   const heading = dom.createElement("h3");
   heading.textContent = `「${title.trim() || "無題の文書"}」の共有`;
+  // 共有の画面を開いたとき、フォーカスの移動先にする。
+  heading.tabIndex = -1;
   const info = dom.createElement("p");
   info.textContent = "保存済みの内容を共有します。URL を知る人は誰でも閲覧でき、転送を防げません。停止後も相手が保存したコピーは回収できません。";
   const label = dom.createElement("label");

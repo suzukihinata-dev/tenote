@@ -3,17 +3,11 @@ import type { TenoteDocument } from "../../contracts/document.ts";
 import { EditOperationSession } from "../../core/edit-operation-session.ts";
 import { CompositionTransaction } from "../../core/composition-transaction.ts";
 import { createInputSpeedTracker } from "../../core/input-speed.ts";
-import { createAttributeDetails } from "./attribute-view.ts";
 import type { AttributeColorStorage } from "./attribute-preference.ts";
 import { createEditorView } from "./editor-view.ts";
 
 export interface EditorSessionOptions {
   now?: () => number;
-  /**
-   * 入力の特徴を別の画面（アプリの「入力の特徴」）にも表示する場合の表示先。中身は本文欄の「詳しく」と同じ部品。
-   * 省略しても本文の下には一覧を出さない（範囲ごとの表示は本文欄の右上の「詳しく」で確かめる）。
-   */
-  attributeRoot?: HTMLElement;
   /** 入力の色の切り替えの保存先。省略すると localStorage。 */
   attributeColorStorage?: AttributeColorStorage | null;
   /** 呼び出し側が用意した保存操作など。本文と入力欄の操作の直後に置く。 */
@@ -55,7 +49,6 @@ export function mountEditorSessionPrototype(
   titleLabel.append(titleField);
   const error = dom.createElement("p");
   error.setAttribute("role", "status");
-  const attributeRoot = options.attributeRoot ?? null;
   const props = (): EditorViewProps => ({ state, onTextChange() {}, onSave });
   const colorStorage = options.attributeColorStorage !== undefined ? { attributeColorStorage: options.attributeColorStorage } : {};
   const view = createEditorView(props(), { now, ...colorStorage, onObservedEdit(observation) {
@@ -98,20 +91,11 @@ export function mountEditorSessionPrototype(
   if (options.controls) view.element.append(options.controls);
   root.replaceChildren(view.element, error);
 
-  /** アプリの「入力の特徴」画面の中身。本文欄の「詳しく」と同じ部品に見出しを付ける。 */
-  function attributeScreen(current: TenoteDocument): HTMLElement {
-    const section = dom.createElement("section");
-    const title = dom.createElement("h2");
-    title.textContent = "入力の特徴";
-    section.append(title, createAttributeDetails(dom, current));
-    return section;
-  }
   function render(): void {
     const current = state.document;
     // 同じ値を再代入すると入力中の変換やカーソルを妨げるため、変わったときだけ合わせる。
     if (current && titleField.value !== current.title) titleField.value = current.title;
     view.update(props());
-    attributeRoot?.replaceChildren(...(current ? [attributeScreen(current)] : []));
   }
   function enterRecovery(): void {
     recovery = true;
@@ -233,7 +217,6 @@ export function mountEditorSessionPrototype(
       input.removeEventListener("compositionstart", onCompositionStart, true);
       input.removeEventListener("compositionend", onCompositionEnd, true);
       view.destroy();
-      attributeRoot?.replaceChildren();
       root.replaceChildren();
     },
   };

@@ -142,6 +142,11 @@ export class DocumentWorkspace {
     return !this.saving && !this.deleting && !this.session.snapshot().isDirty;
   }
 
+  /** 編集画面を開いているか。別の画面から「記事を書く」で戻るときに、開いていた編集画面へ戻すかの判断に使う。 */
+  isEditing(): boolean {
+    return this.editor !== null;
+  }
+
   /** 未保存内容を確認して一覧へ戻る。 */
   showList(): boolean {
     if (this.editor && !this.canLeave()) return false;

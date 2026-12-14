@@ -7,6 +7,8 @@ import type { DocumentTransport } from "../../src/infrastructure/http-document-r
  * 応答の形は server/ 以下の実装に合わせる。入力検証は画面の確認に必要な範囲に限る。
  */
 export const FAKE_API_KEY = "tenote-fake-api";
+/** 失敗の再現用。sessionStorage のこのキーに "deleted-list"（削除一覧の取得）、"restore-conflict"（復元）をコンマ区切りで入れると、その操作が失敗する。 */
+export const FAKE_FAILURE_KEY = "tenote-fake-api-failures";
 const CSRF = "A".repeat(43);
 
 interface StoredDocument { owner: string; document: TenoteDocument; version: string; deleted: boolean; deletedAt: string | null }
@@ -192,6 +194,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
     if (url.pathname === "/api/documents") {
       if (method === "GET") {
         if (url.search === "?deleted=1") {
+          if (storage.getItem(FAKE_FAILURE_KEY)?.split(",").includes("deleted-list")) return json({ error: "失敗" }, 500);
           return json({ documents: Object.values(state.documents).filter(item => item.owner === user && item.deleted).map(({ document, version, deletedAt }) => {
             const deleted = deletedAt ?? new Date().toISOString();
             return { id: document.id, title: document.title, version, deletedAt: deleted, expiresAt: new Date(Date.parse(deleted) + 30 * 86_400_000).toISOString() };
@@ -212,6 +215,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
         save(state);
         return json({ document, version: "0" }, 201);
       }
+      if (input.action === "restore" && storage.getItem(FAKE_FAILURE_KEY)?.split(",").includes("restore-conflict")) return json({ error: "競合しました" }, 409);
       if (!found || found.owner !== user || found.version !== input.version || (input.action === "restore" ? !found.deleted : found.deleted)) return json({ error: "競合しました" }, 409);
       found.version = String(Number(found.version) + 1);
       if (input.action === "delete") { found.deleted = true; found.deletedAt = new Date().toISOString(); }

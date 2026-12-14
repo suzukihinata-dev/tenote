@@ -77,15 +77,10 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
       strictEqual(groups.length, 1, item.label);
       strictEqual(groups[0].look, item.color, item.label);
     }
-    // 表示が証明や心情の診断ではない旨を、本文欄の「詳しく」と「入力の特徴」の画面で確認できる。
+    // 表示が証明や心情の診断ではない旨を、本文欄の「詳しく」で確認できる。
     const editorDetails = page.locator('[data-attribute-toggle="editor"] [data-attribute-details]');
     await editorDetails.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
     await editorDetails.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
-    await page.locator('[data-view-button="attributes"]').click();
-    const attributes = page.locator('[data-view="attributes"]');
-    await attributes.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).waitFor();
-    await attributes.getByText("人が書いたか、AI が生成したかを判定するものではありません。", { exact: true }).waitFor();
-    await page.locator('[data-view-button="documents"]').click();
     await field.focus();
 
     // 3. 途中への挿入、削除、元に戻す・やり直しの後も、本文と各範囲の表示が対応する。

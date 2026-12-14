@@ -40,7 +40,13 @@ const scenes = {
     await page.getByRole("button", { name: /プレビュー/ }).first().click();
   } },
   sharing: { hash: "documents", user: "alice", async run(page) { await page.getByRole("button", { name: "「朝の散歩」を共有" }).first().click(); } },
-  recovery: { hash: "recovery", user: "alice", async run(page) { await clickIfVisible(page.getByRole("button", { name: /削除した(文書|記事)を表示/ })); } },
+  // 復元画面は開いたらすぐ一覧を読み込むので、操作はいらない。
+  recovery: { hash: "recovery", user: "alice" },
+  // 狭い幅では虫めがねで検索欄を開く（広い幅は常に出ている）。どちらも言葉を入れて撮る。
+  "search-open": { hash: "feed", async run(page) {
+    await clickIfVisible(page.locator("[data-search-toggle]"));
+    await page.getByLabel("記事検索").fill("散歩");
+  } },
 };
 
 await mkdir(outDir, { recursive: true });
@@ -54,6 +60,8 @@ for (const viewport of viewports) {
         await app.open(scene.hash, { user: scene.user ?? null }, page);
         await settle(page);
         if (scene.run) { await scene.run(page); await settle(page); }
+        // 押した位置にポインターが残ると、ホバーのツールチップが写り込むので、撮る前に端へ外す。
+        await page.mouse.move(0, page.viewportSize().height - 1);
         await page.screenshot({ path: join(outDir, `${name}-${viewport.name}.png`) });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         console.log(`${name}-${viewport.name}.png${overflow > 0 ? `（横方向に ${overflow}px はみ出し）` : ""}`);

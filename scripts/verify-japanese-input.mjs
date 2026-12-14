@@ -126,8 +126,15 @@ try {
   const colorSegments = () => page.locator("[data-attribute-color-layer] > span").evaluateAll(items => items.map(item => ({
     color: getComputedStyle(item).color, text: item.textContent,
   })));
-  // 「入力の特徴」の画面の範囲ごとの表示を読む（本文欄の「詳しく」と同じ部品）。
-  const ranges = () => page.locator("[data-attributes] [data-attribute-ranges] > li").evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
+  // 本文欄の「詳しく」の範囲ごとの表示を読む。読む前に「詳しく」を開く（プログラムからの click() はフォーカスを移さないので、
+  // 本文欄の入力を妨げない）。開いている間は入力のたびに一覧が更新される。単色にすると閉じるので、エディターの色は色付きのまま使う。
+  const ranges = async () => {
+    await page.evaluate(() => {
+      const button = document.querySelector('[data-attribute-toggle="editor"] [data-attribute-details-toggle]');
+      if (button && button.getAttribute("aria-expanded") !== "true") button.click();
+    });
+    return page.locator('[data-attribute-toggle="editor"] [data-attribute-ranges] > li').evaluateAll(items => items.map(item => `${item.firstElementChild.textContent}${item.lastElementChild.textContent}`));
+  };
   const entries = () => page.evaluate(() => JSON.parse(localStorage.getItem("tenote-manual-verification-log") ?? "[]"));
   const countEvents = async (type) => (await entries()).filter(entry => entry.kind === "event" && entry.field === "本文" && entry.type === type).length;
   /**

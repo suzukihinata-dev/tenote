@@ -22,13 +22,13 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "body");
 
     // Tab で「新しい文書」へ移動し、Enter で作る。作成直後に本文へフォーカスが移り、そのまま入力できる。
-    await page.getByLabel("記事検索").focus();
-    strictEqual(await focused(), "記事検索");
-    await tab("検索");
+    await page.locator(".app-header h1 a").focus();
+    strictEqual(await focused(), "tenote");
     await tab("フィード");
     await tab("記事を書く");
-    await tab("入力の特徴");
     await tab("アカウント");
+    await tab("記事検索");
+    await tab("検索");
     await tab("新しい文書");
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
@@ -40,18 +40,10 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press(`${modifier}+Shift+z`);
     strictEqual(await field.inputValue(), "abc");
 
-    // 表示の確認は文字で行える。見出しから限界・凡例・範囲へ移動でき、各範囲の前に区分が書かれている。
-    await page.locator('[data-view-button="attributes"]').focus();
+    // 別の画面へ移って戻っても、編集中の本文は残る（キーボードだけで切り替える）。
+    await page.locator('[data-view-button="feed"]').focus();
     await page.keyboard.press("Enter");
-    deepStrictEqual(await page.getByRole("heading").allTextContents(),
-      ["tenote", "入力の特徴", "表示の限界", "凡例", "範囲ごとの表示"]);
-    const shown = await page.locator('[data-view="attributes"] [data-attribute-ranges] > li').evaluateAll(items => items.map(item => ({
-      label: item.firstElementChild.textContent, text: item.lastElementChild.textContent,
-    })));
-    strictEqual(shown.map(item => item.text).join(""), "abc");
-    strictEqual(shown[0].label, "直接入力・速度：不明：");
-    for (const item of shown.slice(1)) strictEqual(/^直接入力・速度：(速い|普通|遅い|不明)：$/.test(item.label), true);
-    strictEqual(await page.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).count(), 1);
+    strictEqual(await field.isVisible(), false);
     await page.locator('[data-view-button="documents"]').focus();
     await page.keyboard.press("Enter");
     strictEqual(await field.inputValue(), "abc");
@@ -71,7 +63,16 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     const more = page.getByRole("button", { name: "詳しく（入力の色）", exact: true });
     await page.keyboard.press("Enter");
     strictEqual(await more.getAttribute("aria-expanded"), "true");
-    await page.getByRole("heading", { name: "表示の限界" }).waitFor();
+    // 表示の確認は文字で行える。見出しから限界・凡例・範囲へ移動でき、各範囲の前に区分が書かれている。
+    const details = page.locator('[data-attribute-toggle="editor"] [data-attribute-details]');
+    deepStrictEqual(await details.getByRole("heading").allTextContents(), ["表示の限界", "凡例", "範囲ごとの表示"]);
+    const shown = await details.locator("[data-attribute-ranges] > li").evaluateAll(items => items.map(item => ({
+      label: item.firstElementChild.textContent, text: item.lastElementChild.textContent,
+    })));
+    strictEqual(shown.map(item => item.text).join(""), "abc");
+    strictEqual(shown[0].label, "直接入力・速度：不明：");
+    for (const item of shown.slice(1)) strictEqual(/^直接入力・速度：(速い|普通|遅い|不明)：$/.test(item.label), true);
+    strictEqual(await details.getByText("表示は入力の特徴を示すもので、執筆者や心情を証明するものではありません。", { exact: true }).count(), 1);
     await page.keyboard.press("Enter");
     strictEqual(await more.getAttribute("aria-expanded"), "false");
     await tab("入力の色");
@@ -155,14 +156,32 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await back("「無題の文書」を削除");
     await back("無題の文書");
     await back("新しい文書");
+    await back("検索");
+    await back("記事検索");
     await back("アカウント");
+    // Enter でアカウントのメニューを開き、Tab で項目へ進み、Enter で「ログアウト」を選ぶ。
+    const account = page.locator('[data-view-button="account"]');
+    strictEqual(await account.getAttribute("aria-expanded"), "false");
     await page.keyboard.press("Enter");
+    strictEqual(await account.getAttribute("aria-expanded"), "true");
+    await tab("アカウント設定");
     await tab("ログアウト");
     page.once("dialog", async dialog => { const message = dialog.message(); await dialog.dismiss(); strictEqual(message, signOutQuestion); });
     await page.keyboard.press("Enter");
-    strictEqual(await focused(), "ログアウト");
+    // 項目を選ぶとメニューが閉じ、フォーカスはアカウントのボタンへ戻る。確認をキャンセルすると編集は保たれる。
+    strictEqual(await focused(), "アカウント");
+    strictEqual(await account.getAttribute("aria-expanded"), "false");
     strictEqual(await field.inputValue(), "next");
+    // Esc で閉じてもフォーカスはボタンに戻る。
+    await page.keyboard.press("Enter");
+    await tab("アカウント設定");
+    await page.keyboard.press("Escape");
+    strictEqual(await focused(), "アカウント");
+    strictEqual(await account.getAttribute("aria-expanded"), "false");
     // 確認すると編集欄が閉じ、ログイン欄の最初の入力欄へフォーカスが移る。
+    await page.keyboard.press("Enter");
+    await tab("アカウント設定");
+    await tab("ログアウト");
     page.once("dialog", dialog => dialog.accept());
     await page.keyboard.press("Enter");
     await page.getByLabel("メールアドレス").waitFor();

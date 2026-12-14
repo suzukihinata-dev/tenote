@@ -134,8 +134,10 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     if (process.env.TENOTE_CAPTURE_UI) await viewer.screenshot({ path: "/tmp/tenote-feed-mobile-preview.png", fullPage: true });
     await viewer.locator("[data-feed-tags]").getByRole("button", { name: "#日記" }).click();
     await viewer.getByRole("heading", { name: "#日記 の記事" }).waitFor();
-    await viewer.getByLabel("記事検索").fill("本文の確認");
+    // 375px の幅では虫めがねのボタンで検索欄を開き、Enter で検索する。
     await viewer.getByRole("button", { name: "検索", exact: true }).click();
+    await viewer.getByLabel("記事検索").fill("本文の確認");
+    await viewer.keyboard.press("Enter");
     await viewer.getByRole("heading", { name: "「本文の確認」の検索結果" }).waitFor();
     await viewer.getByRole("button", { name: "実通信の文書", exact: true }).click();
     await viewer.locator("[data-article] .markdown-body").getByText("本文の確認", { exact: true }).waitFor();
@@ -173,10 +175,12 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.getByRole("button", { name: "「実通信の文書」を削除" }).click();
     await page.getByRole("button", { name: "削除する" }).click();
     await page.getByRole("button", { name: "実通信の文書", exact: true }).waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "削除した文書", exact: true }).click();
-    await page.getByRole("button", { name: "削除した文書を表示" }).click();
+    // 削除した記事はアカウントのメニューから開く。開いたらすぐ一覧が読み込まれる。
+    await page.getByRole("button", { name: "アカウント", exact: true }).click();
+    await page.getByRole("button", { name: "削除した記事", exact: true }).click();
+    await page.getByRole("navigation", { name: "現在地" }).waitFor();
     await page.getByRole("button", { name: "「実通信の文書」を復元" }).click();
-    await page.getByText("文書を復元しました。").waitFor();
+    await page.getByText("記事を復元しました。").waitFor();
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
     assert.equal(await page.getByLabel("本文").inputValue(), "本文の確認");

@@ -6,7 +6,15 @@ test("認証先未設定の起動は端末内モードで文書を作成・再�
   const { page, origin, close } = await openApp(t);
   try {
     await page.goto(origin);
-    await page.locator('[data-view-button="account"]').click();
+    // ローカル版は「アカウント」ではなく「保存方法」のボタンで、メニューを開かず画面を直接開く。
+    const storage = page.getByRole("button", { name: "保存方法", exact: true });
+    strictEqual(await storage.getAttribute("aria-expanded"), null);
+    // ローカル版には復元画面がなく、#recovery は記事を書く画面へ転送される。
+    await page.evaluate(() => { location.hash = "#recovery"; });
+    await page.locator("[data-documents]").waitFor({ state: "visible" });
+    strictEqual(await page.locator('[data-view="recovery"]').isHidden(), true);
+    await storage.click();
+    await page.getByRole("heading", { name: "保存方法" }).waitFor();
     await page.getByText(/ログインせず、この端末のブラウザー内に保存して利用しています/).waitFor();
     await page.locator('[data-view-button="documents"]').click();
     await page.getByRole("button", { name: "新規作成" }).waitFor();

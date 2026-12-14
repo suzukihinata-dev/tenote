@@ -86,6 +86,11 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
       await page.getByRole("button", { name: "記事を書く", exact: true }).click();
       await page.getByRole("button", { name: "新しい文書" }).waitFor();
     };
+    // アカウントのメニューを開いて項目を選ぶ。
+    const menu = async item => {
+      await page.locator('[data-view-button="account"]').click();
+      await page.locator(`[data-account-item="${item}"]`).click();
+    };
     await mount();
     await login("alice");
     await page.getByText(/HTTP APIを使う保存画面です/).waitFor();
@@ -100,28 +105,25 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     strictEqual(await page.getByLabel("本文").inputValue(), "hello");
     await page.getByLabel("本文").fill("hello!");
     page.once("dialog", dialog => dialog.dismiss());
-    await page.locator('[data-view-button="account"]').click();
-    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await menu("logout");
     strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
     await page.locator('[data-view-button="documents"]').click();
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.getByText("保存しました。", { exact: true }).waitFor();
-    await page.locator('[data-view-button="account"]').click();
-    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await menu("logout");
     await login("bob");
     strictEqual(await page.getByRole("button", { name: "文章", exact: true }).count(), 0);
-    await page.locator('[data-view-button="account"]').click();
-    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await menu("logout");
     await login("alice");
     await page.getByRole("button", { name: "文章", exact: true }).waitFor();
     await page.getByRole("button", { name: "「文章」を削除" }).click();
     await page.getByText("「文章」を削除しますか？ 削除後30日間は復元できます。").waitFor();
     await page.getByRole("button", { name: "削除する" }).click();
     await page.getByRole("button", { name: "文章", exact: true }).waitFor({ state: "detached" });
-    await page.locator('[data-view-button="recovery"]').click();
-    await page.getByRole("button", { name: "削除した文書を表示" }).click();
+    await menu("recovery");
+    // 復元画面は開いたらすぐ一覧を読み込む（表示のボタンは押さない）。
     await page.getByRole("button", { name: "「文章」を復元" }).click();
-    await page.getByText("文書を復元しました。", { exact: true }).waitFor();
+    await page.getByText("記事を復元しました。", { exact: true }).waitFor();
     await page.locator('[data-view-button="documents"]').click();
     await page.getByRole("button", { name: "文章", exact: true }).click();
     strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
@@ -129,11 +131,14 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.getByText("保存しました。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "「文章」を共有" }).click();
+    // 共有の画面を開いたら、フォーカスは共有の画面の見出しにある。
+    strictEqual(await page.evaluate(() => document.activeElement?.tagName + ":" + document.activeElement?.textContent), "H3:「文章」の共有");
     await page.getByRole("button", { name: "共有リンクを作成" }).click();
     const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();
     strictEqual(new URL(shareUrl).hash, `#share=${"A".repeat(43)}`);
-    await page.locator('[data-view-button="account"]').click();
-    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await menu("logout");
+    // ログアウトの完了（URL が #account にそろう）を待ってから、共有リンクへ移る。
+    await page.waitForFunction(() => location.hash === "#account");
     await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
     await mount();
     await page.getByText("共有された執筆の記録です。閲覧専用です。色は証明ではありません。").waitFor();
@@ -147,15 +152,16 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: /有効の共有を停止/ }).click();
     await page.getByText("共有を停止しました。", { exact: true }).waitFor();
-    await page.locator('[data-view-button="account"]').click();
-    await page.getByRole("button", { name: "ログアウト", exact: true }).click();
+    await menu("logout");
+    // ログアウトの完了（URL が #account にそろう）を待ってから、共有リンクへ移る。
+    await page.waitForFunction(() => location.hash === "#account");
     await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
     await mount();
     await page.getByText("共有文書が見つからないか、公開が停止されています。", { exact: true }).waitFor();
     await page.evaluate(() => history.replaceState(null, "", "/"));
     await mount();
     await login("alice");
-    await page.locator('[data-view-button="account"]').click();
+    await menu("account");
     await page.getByRole("button", { name: "アカウント削除へ進む" }).click();
     await page.getByLabel("本人確認のため現在のパスワードを入力").fill("wrong");
     page.once("dialog", dialog => dialog.accept());

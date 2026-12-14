@@ -9,7 +9,7 @@ export type UsernameAuthTransport = (path: string, init: {
 export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null, options: {
   onAuthenticatedChange?: (authenticated: boolean) => void;
   canSignOut?: () => boolean;
-} = {}): { destroy(): void } {
+} = {}): { destroy(): void; signOut(): void } {
   const doc = root.ownerDocument;
   const status = doc.createElement("p");
   status.setAttribute("role", "status");
@@ -150,7 +150,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
       }
     })();
   });
-  logout.addEventListener("click", () => {
+  function signOut(): void {
     if (busy || !transport || (options.canSignOut && !options.canSignOut())) return;
     busy = true;
     status.textContent = "ログアウトしています…";
@@ -165,7 +165,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
       } catch { status.textContent = "ログアウトできませんでした。"; }
       finally { password.value = ""; busy = false; render(); }
     })();
-  });
+  }
+  logout.addEventListener("click", signOut);
 
   showDeleteForm.addEventListener("click", () => {
     if (busy || !authenticated) return;
@@ -218,5 +219,5 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     } catch { status.textContent = "ログイン状態を確認できませんでした。"; }
     finally { busy = false; render(); }
   })();
-  return { destroy(): void { destroyed = true; password.value = ""; root.replaceChildren(); } };
+  return { destroy(): void { destroyed = true; password.value = ""; root.replaceChildren(); }, signOut };
 }

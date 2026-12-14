@@ -71,8 +71,8 @@ function currentState(): StateEntry {
   return {
     seq: entries.length + 1, kind: "state", at: new Date().toISOString(),
     value: field?.value ?? null,
-    // 「入力の特徴」の画面の範囲ごとの表示を読む。本文欄の「詳しく」やプレビューのリストは含めない。
-    ranges: Array.from(root.querySelectorAll("[data-attributes] [data-attribute-ranges] > li")).map((item) => `${item.firstElementChild?.textContent}${item.lastElementChild?.textContent}`),
+    // 本文欄の「詳しく」（開いているときだけ中身がある）の範囲ごとの表示を読む。プレビューのリストは含めない。
+    ranges: Array.from(root.querySelectorAll('[data-attribute-toggle="editor"] [data-attribute-ranges] > li')).map((item) => `${item.firstElementChild?.textContent}${item.lastElementChild?.textContent}`),
   };
 }
 let timer: number | null = null;
