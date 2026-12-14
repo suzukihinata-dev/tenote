@@ -99,6 +99,11 @@ select:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
 .editor-title__row label { margin: 0; }
 
 /* 執筆画面のツールバー。スクロールしても上に残し、1行に収める（狭い幅ではアイコンだけにする）。 */
+/*
+ * 編集中は上に固定したツールバーがあるため、Tab で移った欄やボタンがその下に隠れないよう、
+ * スクロールで見える位置へ出すときに上へツールバーの高さ以上の余白を取る（WCAG 2.4.11）。
+ */
+html:has(.workspace-editor:not([hidden]) .editor-toolbar) { scroll-padding-top: 5rem; }
 .editor-toolbar { position: sticky; top: 0; z-index: 25; margin: 0 0 .75rem; padding: .35rem 0; background: #f4f3ed; border-bottom: 1px solid #ced8d0; }
 .editor-toolbar__bar { display: flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
 .editor-toolbar__actions { display: flex; align-items: center; gap: .25rem; min-width: 0; margin-left: auto; }
@@ -272,6 +277,8 @@ select:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
   .attribute-switch__track { border-color: CanvasText; background: Canvas; forced-color-adjust: none; }
   .attribute-switch__thumb { background: CanvasText; forced-color-adjust: none; }
   .attribute-switch[aria-checked="true"] .attribute-switch__track { background: Highlight; }
+  /* 強制カラーでは背景色が消えるため、ヘッダーの現在のページは太い Highlight の枠で示す。 */
+  .icon-button[aria-current="page"], .icon-button[data-section-current] { border: 2px solid Highlight; }
 }
 
 /*
@@ -355,6 +362,8 @@ select:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
  */
 .share-dialog__head { position: sticky; top: -1.5rem; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin: -1.5rem -1.5rem .75rem; padding: 1rem .75rem .5rem 1.5rem; border-bottom: 1px solid #e6ece4; background: #fffefa; }
 .share-dialog__head h2 { margin: .45rem 0 0; }
+/* 見出しの「の共有」は途中で折り返さない（「共／有」のように語が割れないように）。 */
+.share-dialog__suffix { white-space: nowrap; }
 
 /* 記事ページ。戻るリンク、大きなタイトル、その下の著者と日付、押せるタグ、本文の順に並べる。共有ページも同じタイトルを使う。 */
 .article-back { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0 0 .5rem; color: #245d48; font-weight: 650; text-decoration: none; }
@@ -366,7 +375,7 @@ select:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
 .documents-panel > .article-title { margin-bottom: .75rem; }
 .article-byline { margin: .5rem 0 .75rem; color: #53665c; font-size: .9rem; }
 .article-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 1.25rem; }
-.article-tags button { min-height: 2.75rem; padding: .2rem .7rem; border: 1px solid transparent; background: #e8eee6; font-size: .85rem; }
+.article-tags button { max-width: 100%; min-height: 2.75rem; padding: .2rem .7rem; border: 1px solid transparent; background: #e8eee6; font-size: .85rem; text-align: left; overflow-wrap: anywhere; }
 .article-tags button[aria-pressed="true"] { background: #345f4b; border-color: #345f4b; color: #fff; font-weight: 700; }
 /* 選択中の印はフィードのタグと同じ。代替テキストを空にして、読み上げの名前に「✓」を入れない（状態は aria-pressed で伝える）。 */
 .article-tags button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }
