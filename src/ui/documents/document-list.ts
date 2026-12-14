@@ -21,7 +21,10 @@ export interface DocumentListOptions {
 
 function pad(value: number): string { return String(value).padStart(2, "0"); }
 
-/** 完全な日時（ツールチップ用）。端末の時計と設定で表示する。並び順の判定には使わない。 */
+/**
+ * 完全な日時（「2026/12/14 09:05」）。一覧のツールチップ、削除した記事の復元期限、共有の一覧で使う。
+ * 時刻は端末の時間帯で、書式はブラウザーの言語設定に左右されない。並び順の判定には使わない。
+ */
 export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -208,7 +211,8 @@ export class DocumentList {
         this.error = "";
         this.conflict = false;
         this.render();
-        this.root.querySelector<HTMLButtonElement>("[data-confirm-delete]")?.focus();
+        // 元に戻せない操作なので、最初のフォーカスは「キャンセル」に置く（アプリ内の確認ダイアログと同じ）。
+        this.root.querySelector<HTMLButtonElement>("[data-cancel-delete]")?.focus();
       });
       remove.dataset.deleteId = document.id;
       item.append(remove);
@@ -217,10 +221,13 @@ export class DocumentList {
         const confirmArea = doc.createElement("div");
         confirmArea.className = "document-list__confirm";
         const question = doc.createElement("p");
+        question.id = `delete-question-${document.id}`;
         question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
         const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
         confirm.dataset.confirmDelete = "";
         confirm.className = "button--danger";
+        // 質問文を、確認とキャンセルのボタンの説明として読み上げる。
+        confirm.setAttribute("aria-describedby", question.id);
         const cancel = this.button("キャンセル", () => {
           this.confirmingId = null;
           this.error = "";
@@ -230,6 +237,13 @@ export class DocumentList {
             .find((button) => button.dataset.deleteId === document.id)?.focus();
         });
         cancel.dataset.cancelDelete = "";
+        cancel.setAttribute("aria-describedby", question.id);
+        // Esc でキャンセルできる（確認ダイアログと同じ）。
+        confirmArea.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || cancel.disabled) return;
+          event.preventDefault();
+          cancel.click();
+        });
         confirmArea.append(question, confirm, cancel);
         item.append(confirmArea);
       }

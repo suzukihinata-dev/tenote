@@ -8,7 +8,8 @@ export type UsernameAuthTransport = (path: string, init: {
 
 /** HTTP API 版のユーザー名・パスワード認証画面。 */
 export function mountUsernameAuthPrototype(root: HTMLElement, transport: UsernameAuthTransport | null, options: {
-  onAuthenticatedChange?: (authenticated: boolean) => void;
+  /** ログイン状態が変わったときに呼ぶ。fromForm は、この画面のフォームやボタンの操作で変わったか（フォーカスの移動先を決めるため）。 */
+  onAuthenticatedChange?: (authenticated: boolean, context: { fromForm: boolean }) => void;
   /** 未保存の変更があるときに、利用者へ確認してからログアウトしてよいか返す。 */
   canSignOut?: () => boolean | Promise<boolean>;
   /** 未保存の変更があるか。アカウント削除の確認の文に「保存していない変更も失われる」と足すために使う。 */
@@ -110,12 +111,16 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   let authenticated = false;
   let destroyed = false;
   let reported: boolean | undefined;
+  // 次のログイン状態の通知が、この画面の操作によるものか。
+  let changeFromForm = false;
 
   function render(): void {
     if (destroyed) return;
     if (reported !== authenticated) {
       reported = authenticated;
-      options.onAuthenticatedChange?.(authenticated);
+      const fromForm = changeFromForm;
+      changeFromForm = false;
+      options.onAuthenticatedChange?.(authenticated, { fromForm });
     }
     form.hidden = authenticated;
     logout.hidden = !authenticated;
@@ -141,7 +146,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     return data.csrfToken;
   }
 
-  async function currentSession(): Promise<boolean> {
+  /** ログイン状態と、サーバーが返したときは本人のユーザー名（再読み込みの後もアカウント設定に出すため）。 */
+  async function currentSession(): Promise<{ authenticated: boolean; username: string | null }> {
     if (!transport) throw new Error("not configured");
     const response = await transport("/auth/session", { method: "GET" });
     if (!response.ok) throw new Error("session unavailable");
@@ -149,7 +155,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     if (!data || typeof data !== "object" || !("authenticated" in data) || typeof data.authenticated !== "boolean") {
       throw new Error("bad session response");
     }
-    return data.authenticated;
+    const name = "username" in data && typeof data.username === "string" && data.username.length > 0 && data.username.length <= 128 ? data.username : null;
+    return { authenticated: data.authenticated, username: data.authenticated ? name : null };
   }
 
   toggle.addEventListener("click", () => {
@@ -162,6 +169,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (busy || !transport || !form.reportValidity()) return;
+    // 通信中は入力欄とボタンを無効にするのでフォーカスが失われる。操作したことを先に覚えておく。
+    const fromForm = form.contains(doc.activeElement);
     busy = true;
     const selected = creating;
     const payload = JSON.stringify({ username: username.value, password: password.value });
@@ -181,8 +190,9 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         // アカウントを作ったら、同じユーザー名とパスワードでそのままログインする（もう一度入力させない）。
         const response = await post("/auth/login");
         if (!response.ok) throw new Error("auth failed");
-        if (!await currentSession()) throw new Error("session unavailable after login");
+        if (!(await currentSession()).authenticated) throw new Error("session unavailable after login");
         authenticated = true;
+        changeFromForm = fromForm;
         signedInName = username.value;
         creating = false;
         // 登録の応答は既存のユーザー名でも同じなので、「作成した」とは断定しない。
@@ -208,6 +218,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   }
   function performSignOut(): void {
     if (!transport) return;
+    let signedOut = false;
     busy = true;
     status.textContent = "ログアウトしています…";
     render();
@@ -218,9 +229,15 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         if (!response.ok) throw new Error("logout failed");
         authenticated = false;
         signedInName = "";
+        signedOut = true;
         status.textContent = "ログアウトしました。";
       } catch { status.textContent = "ログアウトできませんでした。"; }
-      finally { password.value = ""; busy = false; render(); }
+      finally {
+        password.value = ""; busy = false; render();
+        // 押したログアウトのボタンは消えるので、フォーカスが失われていたらログイン欄の最初の入力欄へ移す。
+        const active = doc.activeElement;
+        if (signedOut && (!active || active === doc.body || active.closest("[hidden]") || (active instanceof HTMLButtonElement && active.disabled))) username.focus();
+      }
     })();
   }
   logout.addEventListener("click", signOut);
@@ -286,7 +303,9 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   else void (async () => {
     status.textContent = "ログイン状態を確認しています…";
     try {
-      authenticated = await currentSession();
+      const session = await currentSession();
+      authenticated = session.authenticated;
+      if (session.username) signedInName = session.username;
       // ログイン中の表示（ユーザー名の行）が別にあるので、重ねて出さない。
       status.textContent = authenticated ? "" : "ログインしてください。";
     } catch { status.textContent = "ログイン状態を確認できませんでした。"; }

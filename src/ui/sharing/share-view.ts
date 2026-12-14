@@ -1,6 +1,7 @@
 import { confirmDialog } from "../confirm-dialog.ts";
 import { createIcon } from "../icons.ts";
 import { HttpSharing } from "../../infrastructure/http-sharing.ts";
+import { formatTimestamp } from "../documents/document-list.ts";
 import type { ShareMode } from "../../core/shared-document.ts";
 
 /** 選択した保存済みの記事だけを共有する。URL の秘密は作成直後のみ表示する。 */
@@ -54,7 +55,7 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
   }
   async function load(): Promise<boolean> {
     if (pending || disposed) return false;
-    setPending(true); status.textContent = "共有一覧を読み込み中…";
+    setPending(true); status.textContent = "共有一覧を読み込んでいます…";
     try {
       const shares = await service.list(documentId);
       if (disposed) return false;
@@ -62,7 +63,7 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
       for (const share of shares) {
         const item = dom.createElement("li");
         const text = dom.createElement("span");
-        text.textContent = `${share.mode === "snapshot" ? "固定版" : "最新版"}・${new Date(share.createdAt).toLocaleString()}・${share.revoked ? "停止済み" : "有効"}`;
+        text.textContent = `${share.mode === "snapshot" ? "固定版" : "最新版"}・${formatTimestamp(share.createdAt)}・${share.revoked ? "停止済み" : "有効"}`;
         item.append(text);
         if (!share.revoked) {
           const button = dom.createElement("button"); button.type = "button"; button.className = "button--danger"; button.textContent = "共有を停止";
@@ -79,7 +80,7 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
   async function revoke(id: string): Promise<void> {
     if (pending || disposed) return;
     if (!await confirmDialog(dom, { title: "この共有リンクを停止しますか？", message: "停止すると、このリンクでは記事を開けなくなります。相手が保存したコピーは回収できません。", confirmLabel: "共有を停止", danger: true }) || disposed) return;
-    setPending(true); status.textContent = "共有を停止中…";
+    setPending(true); status.textContent = "共有を停止しています…";
     try { await service.revoke(id); if (disposed) return; setPending(false); if (await load() && !disposed) status.textContent = "共有を停止しました。"; }
     catch { if (!disposed) { status.textContent = "共有を停止できませんでした。"; setPending(false); } }
   }
@@ -108,15 +109,24 @@ export function mountShareView(root: HTMLElement, service: HttpSharing, document
   }
   create.addEventListener("click", () => { void (async () => {
     if (pending || disposed || !win) return;
-    setPending(true); status.textContent = "共有リンクを作成中…"; result.replaceChildren();
+    const fromButton = dom.activeElement === create;
+    setPending(true); status.textContent = "共有リンクを作成しています…"; result.replaceChildren();
     try {
       const created = await service.create(documentId, mode.value as ShareMode);
       if (disposed) return;
       const url = new URL(win.location.href); url.search = ""; url.hash = `share=${created.token}`;
       showCreated(url.toString());
       setPending(false); const loaded = await load();
-      if (!disposed) status.textContent = loaded ? "共有リンクを作成しました。URL は後から再表示できません。" : "共有リンクを作成しましたが、一覧を読み込めませんでした。URL は後から再表示できません。";
-    } catch { if (!disposed) { status.textContent = "共有リンクを作成できませんでした。"; setPending(false); } }
+      if (disposed) return;
+      status.textContent = loaded ? "共有リンクを作成しました。URL は後から再表示できません。" : "共有リンクを作成しましたが、一覧を読み込めませんでした。URL は後から再表示できません。";
+      // 作成のボタンは通信中に無効になりフォーカスが失われるので、作った URL の欄へ移す（欄は選択された状態になる）。
+      const active = dom.activeElement;
+      if (fromButton && (!active || active === dom.body || active === create)) result.querySelector<HTMLElement>("[data-share-url]")?.focus();
+    } catch {
+      if (disposed) return;
+      status.textContent = "共有リンクを作成できませんでした。"; setPending(false);
+      if (fromButton && dom.activeElement === dom.body) create.focus();
+    }
   })(); });
   refresh.addEventListener("click", () => { void load(); });
   void load();

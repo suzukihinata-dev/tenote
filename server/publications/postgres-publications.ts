@@ -8,10 +8,10 @@ export type PublicationQuery = (sql: string, parameters: string[]) => PromiseLik
 const validId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 256 && !value.includes("\0");
 const validVersion = (value: unknown): value is string => typeof value === "string" && /^(0|[1-9]\d{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n;
 const fields = `a.document_id AS id, a.title, a.text_body, a.spans, a.tags,
-  COALESCE(NULLIF(p.display_name, ''), 'tenoteユーザー') AS author, COALESCE(p.bio, '') AS author_bio,
+  COALESCE(NULLIF(p.display_name, ''), 'tenote ユーザー') AS author, COALESCE(p.bio, '') AS author_bio,
   to_char(a.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS published_at`;
 const cardFields = `a.document_id AS id, a.title, left(a.text_body, 1001) AS excerpt_source, a.tags,
-  COALESCE(NULLIF(p.display_name, ''), 'tenoteユーザー') AS author,
+  COALESCE(NULLIF(p.display_name, ''), 'tenote ユーザー') AS author,
   to_char(a.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS published_at`;
 /** 先頭 1001 文字までの本文から抜粋を作る。1000 文字を超えていたら 1000 文字で切り、途中で切ったことを反映する。 */
 function excerptOf(head: string): string {

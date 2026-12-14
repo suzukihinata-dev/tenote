@@ -26,11 +26,11 @@ test("アプリで保存した記事を再読み込み後に開き、本文と�
 
     await mount({ controlledClock: true });
     // 保存先の説明は執筆画面ではなく、アカウント設定の「保存とデータについて」に出る（執筆画面には出ない）。
-    strictEqual(await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザ内にだけ保存されます/).isVisible(), false);
+    strictEqual(await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザー内にだけ保存されます/).isVisible(), false);
     await page.locator('[data-view-button="account"]').click();
     await page.locator('[data-account-item="account"]').click();
     await page.getByRole("heading", { name: "保存とデータについて" }).waitFor();
-    await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザ内にだけ保存されます/).waitFor();
+    await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザー内にだけ保存されます/).waitFor();
     await page.getByText(/別のアカウントでログインしても保存された記事を読んだり変更したりできます/).waitFor();
     await page.locator('[data-view-button="documents"]').click();
 

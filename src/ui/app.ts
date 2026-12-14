@@ -21,7 +21,7 @@ import { articleEmoji } from "./publications/article-emoji.ts";
 import { createIcon, type IconName } from "./icons.ts";
 import { createToolbarPopup } from "./editor/toolbar-popup.ts";
 import { confirmDialog, dismissConfirmDialogs } from "./confirm-dialog.ts";
-import { API_STORAGE_EXPLANATION, BROWSER_STORAGE_EXPLANATION } from "./storage-explanation.ts";
+import { API_STORAGE_EXPLANATION, BROWSER_STORAGE_EXPLANATION, LOCAL_STORAGE_EXPLANATION } from "./storage-explanation.ts";
 
 /** 「…」のメニューの ID。同じ画面に複数の編集画面があっても重ならないようにする。 */
 let moreCount = 0;
@@ -49,7 +49,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     return;
   }
   root.innerHTML = `
-    <main class="shell">
+    <div class="shell">
       <header class="app-header" data-app-header>
         <div class="header-bar">
           <h1><a href="#feed">tenote</a></h1>
@@ -74,6 +74,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
           </form>
         </div>
       </header>
+      <p class="visually-hidden" role="status" data-app-announcer></p>
+      <main>
       <section data-view="feed" aria-label="フィード"><div data-feed></div></section>
       <section class="documents-panel" data-view="article" hidden aria-label="公開記事"><div data-article></div></section>
       <section class="account-panel" data-view="account" aria-labelledby="status-title">
@@ -96,7 +98,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
         <div data-workspace></div>
       </section>
       <section class="documents-panel" data-view="recovery" hidden aria-label="削除した記事"><div data-recovery></div></section>
-    </main>`;
+      </main>
+    </div>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
   const feedRoot = root.querySelector<HTMLElement>("[data-feed]")!;
   const articleRoot = root.querySelector<HTMLElement>("[data-article]")!;
@@ -114,6 +117,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   const logoutSlot = root.querySelector<HTMLElement>("[data-account-logout]")!;
   const dangerSlot = root.querySelector<HTMLElement>("[data-account-danger]")!;
   const header = root.querySelector<HTMLElement>("[data-app-header]")!;
+  // 画面が切り替わって、その画面の中の状態の文が読み上げられないときの告知（例：ログインして「記事を書く」へ移ったとき）。
+  const announcer = root.querySelector<HTMLElement>("[data-app-announcer]")!;
   const accountButton = root.querySelector<HTMLButtonElement>("[data-account-menu-button]")!;
   const accountArea = root.querySelector<HTMLElement>("[data-account-area]")!;
   const accountMenu = root.querySelector<HTMLElement>("[data-account-menu]")!;
@@ -143,6 +148,23 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   let editingTitle: string | null = null;
   let updateTitle = (): void => {};
   const feed = mountFeed(feedRoot, publications, id => { navigate("article", id); }, () => { searchForm.reset(); }, () => { updateTitle(); });
+  // 画面の見出しは、押したボタンが消えたときのフォーカスの移動先にする（Tab の順には入れない）。
+  const feedTitle = feedRoot.querySelector<HTMLElement>("#feed-title");
+  feedTitle?.setAttribute("tabindex", "-1");
+  statusTitle.tabIndex = -1;
+  const announce = (message: string): void => {
+    announcer.textContent = "";
+    // 同じ文でも読み上げられるよう、空にしてから次の瞬間に入れる。
+    win?.setTimeout(() => { announcer.textContent = message; }, 50);
+  };
+  /** 押したボタンや入力欄が、隠れた・無効になった・消えたことで、フォーカスが失われているか。 */
+  const focusLost = (): boolean => {
+    const active = dom.activeElement;
+    return !active || active === dom.body || Boolean(active.closest("[hidden]")) || (active as HTMLButtonElement).disabled === true;
+  };
+  /** 画面の見出し（記事を書くと記事は、それぞれの部品がフォーカスを移す）。 */
+  const viewHeading = (view: View): HTMLElement | null =>
+    view === "feed" ? feedTitle : view === "account" ? statusTitle : view === "recovery" ? recoveryRoot.querySelector<HTMLElement>("h2") : null;
   // ナビのボタンの絵。名前は aria-label が担い、SVG は読み上げから外す。
   const setIcon = (button: HTMLElement, name: IconName): void => { button.replaceChildren(createIcon(dom, name)); };
   setIcon(root.querySelector<HTMLElement>('[data-view-button="feed"]')!, "house");
@@ -308,7 +330,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       if (!typing) title.focus();
     } catch (error) {
       if (revision !== articleRevision) return;
-      if (error instanceof Error && error.message === "見つかりません") { articleRoot.textContent = "記事が見つからないか、公開が停止されています。"; articleTitle = "記事が見つかりません"; updateTitle(); }
+      if (error instanceof Error && error.message === "見つかりません") showArticleNotFound();
       else {
         const message = dom.createElement("p"); message.textContent = "記事を読み込めませんでした。";
         const retry = dom.createElement("button"); retry.type = "button"; retry.textContent = "再試行"; retry.addEventListener("click", () => { void openArticle(id); });
@@ -316,13 +338,25 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       }
     }
   }
+  let routed = false;
+  function showArticleNotFound(): void {
+    articleRevision++;
+    articleRoot.textContent = "記事が見つからないか、公開が停止されています。";
+    articleTitle = "記事が見つかりません"; updateTitle();
+  }
   function navigate(view: View, id?: string, push = true): void {
+    const previous = currentView;
     showView(view);
+    // 画面が変わり、押したボタン（記事の「← フィードへ戻る」やタグなど）が隠れてフォーカスが失われたら、新しい画面の見出しへ移す。
+    // 起動直後の表示ではフォーカスを動かさない。
+    if (routed && previous !== currentView && focusLost()) viewHeading(currentView)?.focus();
     if (push && win) {
       const hash = currentView === "article" && id ? `#article=${encodeURIComponent(id)}` : `#${currentView}`;
       if (win.location.hash !== hash) win.history.pushState(null, "", hash);
     }
     if (currentView === "article" && id) void openArticle(id);
+    // ID のない #article= では、直前の記事を残さず「見つかりません」を出す。
+    else if (currentView === "article") showArticleNotFound();
     if (currentView === "feed") feed.reload();
     if (currentView === "recovery") recoveryView?.reload();
   }
@@ -339,6 +373,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // 共有のダイアログも閉じる（記事一覧の画面を離れた後のフィードなどの上に残さない）。
     shareDialog?.close(); shareDialog = null;
     const value = win?.location.hash ?? "";
+    // 共有ページは別の組み立て（起動時に #share= を見て決める）なので、hash だけで共有リンクへ移ったら開き直す。
+    if (options.httpTransport && value.startsWith("#share=") && win) { win.location.reload(); return; }
     if (value.startsWith("#article=")) { try { navigate("article", decodeURIComponent(value.slice(9)), false); } catch { navigate("feed", undefined, false); } }
     // 取り除いた「入力の特徴」の URL は、編集中ならその編集画面、そうでなければフィードへ履歴を増やさずに転送する。
     else if (value === "#attributes") {
@@ -372,6 +408,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   });
   win?.addEventListener("popstate", route);
   route();
+  routed = true;
   const confirmDiscard = (): Promise<boolean> => confirmDialog(dom, {
     title: "変更を破棄しますか？", message: "保存されていない変更があります。破棄すると元に戻せません。", confirmLabel: "破棄する", danger: true,
   });
@@ -408,7 +445,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // 公開中・下書きのバッジ（タイトルの横）と、公開中の記事を保存したときの案内（ツールバーのすぐ下）。
     const badgeSlot = editorRoot.querySelector<HTMLElement>("[data-title-badge]");
     const publishNote = dom.createElement("p"); publishNote.className = "editor-publish-note"; publishNote.dataset.publishNote = "";
-    publishNote.textContent = "保存すると、公開中の記事も更新されます"; publishNote.hidden = true;
+    publishNote.textContent = "保存すると、公開中の記事も更新されます。"; publishNote.hidden = true;
     tools.controls.after(publishNote);
     const showPublished = (published: boolean): void => {
       if (badgeSlot) {
@@ -486,9 +523,18 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       canSignOut,
       hasUnsavedChanges: () => workspace !== null && !workspace.canClose(),
       slots: { logout: logoutSlot, danger: dangerSlot },
-      onAuthenticatedChange(authenticated) {
+      onAuthenticatedChange(authenticated, { fromForm }) {
         signedIn = authenticated;
-        if (authenticated) { openWorkspace(area.contains(dom.activeElement) && pendingWrite && pendingTarget === "documents"); if (publications) profileView = mountProfile(profileRoot, publications); if (pendingWrite) { pendingWrite = false; navigate(pendingTarget); } else showView(currentView); }
+        if (authenticated) {
+          // ログインのフォームから来たら、行き先の主な操作（記事を書くなら「新規作成」）へフォーカスを移す。
+          // 通信中はフォームが無効になってフォーカスが失われるため、activeElement ではなく fromForm で判断する。
+          const toDocuments = pendingWrite && pendingTarget === "documents";
+          openWorkspace((fromForm || area.contains(dom.activeElement)) && toDocuments);
+          if (publications) profileView = mountProfile(profileRoot, publications);
+          if (pendingWrite) { pendingWrite = false; navigate(pendingTarget); } else showView(currentView);
+          if (fromForm && currentView !== "account") announce("ログインしました。");
+          if (fromForm && !toDocuments && focusLost()) viewHeading(currentView)?.focus();
+        }
         else { const wasSignedIn = workspace !== null; closeWorkspace(); leaveToAccount(wasSignedIn); }
       },
     });
@@ -502,6 +548,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // IndexedDB はアカウント境界を持たないため、同じブラウザープロファイルを使う人は文書を閲覧できる。
     statusTitle.textContent = "保存方法";
     localMode = true;
+    // ログインのない版なので、ログインやログアウトに触れない説明にする。
+    storageText.textContent = options.storageExplanation ?? LOCAL_STORAGE_EXPLANATION;
     area.textContent = "ログインせず、この端末のブラウザー内に保存して利用しています。ブラウザーデータを消すと記事も失われます。同じブラウザーを使える人は保存した記事を閲覧できます。";
     signedIn = true;
     if (pendingWrite) { pendingWrite = false; showView("documents"); } else showView(currentView);

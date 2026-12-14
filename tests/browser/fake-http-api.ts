@@ -49,7 +49,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
   const load = (): FakeApiState => ({ ...emptyFakeApiState(), ...JSON.parse(storage.getItem(FAKE_API_KEY) ?? "null") });
   const save = (state: FakeApiState): void => storage.setItem(FAKE_API_KEY, JSON.stringify(state));
   const json = (body: unknown, status = 200): Response => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-  const author = (state: FakeApiState, owner: string): string => state.profiles[owner]?.displayName.trim() || "tenoteユーザー";
+  const author = (state: FakeApiState, owner: string): string => state.profiles[owner]?.displayName.trim() || "tenote ユーザー";
   const visible = (state: FakeApiState, id: string): StoredArticle | null => {
     const article = state.articles[id];
     const source = state.documents[id];
@@ -64,7 +64,11 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
 
     // 認証
     if (url.pathname === "/auth/csrf") return json({ csrfToken: CSRF });
-    if (url.pathname === "/auth/session") return json({ authenticated: state.user !== null });
+    // 本番と同じく本人のユーザー名を返す。失敗の再現に "session-username" を入れると、ユーザー名を返さない古いサーバーと同じ応答にする。
+    if (url.pathname === "/auth/session") {
+      const withoutName = storage.getItem(FAKE_FAILURE_KEY)?.split(",").includes("session-username");
+      return json(state.user === null ? { authenticated: false } : withoutName ? { authenticated: true } : { authenticated: true, username: state.user });
+    }
     if (url.pathname === "/auth/register") {
       const input = body();
       // 本番と同じく、既存ユーザーかどうかを応答で区別しない。

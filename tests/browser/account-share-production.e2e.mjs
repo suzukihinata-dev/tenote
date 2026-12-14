@@ -189,7 +189,11 @@ test("アカウント設定の並びは ユーザー名 → プロフィール�
     // 外部リンクの色は tenote の配色（#245d48）で、訪問済みも同じ。
     const link = page.getByRole("link", { name: "Neon セキュリティ情報" });
     strictEqual(await link.evaluate(element => getComputedStyle(element).color), "rgb(36, 93, 72)");
-    // 再読み込みするとユーザー名は分からないので、「ログイン中です」とだけ出す。
+    // 再読み込みしても、サーバーが返す本人のユーザー名を出す。
+    await page.reload();
+    await page.getByText("ログイン中のユーザー名：alice", { exact: true }).waitFor();
+    // サーバーがユーザー名を返さないとき（古いサーバー）は、「ログイン中です」とだけ出す。
+    await page.evaluate(() => sessionStorage.setItem("tenote-fake-api-failures", "session-username"));
     await page.reload();
     await page.getByText("ログイン中です", { exact: true }).waitFor();
     // 「ログイン中です」は状態文とユーザー名の行で重ねて出さない。
@@ -431,9 +435,8 @@ test("確認はブラウザー標準の confirm ではなく、アプリ内の�
     strictEqual(await focusedName(), "アカウント");
     await menu(page, "account");
     await page.getByRole("button", { name: "アカウント削除へ進む" }).click();
-    // 再読み込みなどでユーザー名が分からないときは、削除フォームにユーザー名の欄が出る。
-    await page.getByLabel("本人確認のためユーザー名も入力").waitFor();
-    await page.getByLabel("本人確認のためユーザー名も入力").fill("alice");
+    // サーバーから本人のユーザー名が分かるときは、削除フォームにユーザー名の欄を出さない。
+    strictEqual(await page.getByLabel("本人確認のためユーザー名も入力").isVisible(), false);
     await page.getByLabel("本人確認のため現在のパスワードを入力").fill(SAMPLE.password);
     // 未保存の編集が残っているので、確認は1回だけ。ログアウトの確認は出さず、削除の確認の文に未保存の変更が失われると書く。
     await page.getByRole("button", { name: "アカウントと保存データを削除" }).click();
@@ -445,8 +448,10 @@ test("確認はブラウザー標準の confirm ではなく、アプリ内の�
     // 未保存の編集を残したままの再読み込みでは、ブラウザー標準の警告（beforeunload）は残す。ここから先は受け入れて進む。
     page.removeAllListeners("dialog");
     page.on("dialog", dialog => { strictEqual(dialog.type(), "beforeunload"); void dialog.accept(); });
-    // ユーザー名が分からない状態（再読み込み後と同じ）のまま、ユーザー名を入力して削除できる。
+    // ユーザー名が分からない状態（ユーザー名を返さないサーバー）でも、ユーザー名を入力して削除できる。
     await open("account", { user: "alice" });
+    await page.evaluate(() => sessionStorage.setItem("tenote-fake-api-failures", "session-username"));
+    await page.reload();
     await page.getByRole("button", { name: "アカウント削除へ進む" }).click();
     await page.getByLabel("本人確認のためユーザー名も入力").fill("alice");
     await page.getByLabel("本人確認のため現在のパスワードを入力").fill(SAMPLE.password);

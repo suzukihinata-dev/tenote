@@ -12,6 +12,8 @@ export interface CredentialRecord {
 export interface CredentialRepository {
   findByUsername(username: string): Promise<CredentialRecord | null>;
   create(username: string, passwordHash: string): Promise<{ id: string } | null>;
+  /** ログイン中の本人にユーザー名を示すため、ID からユーザー名を引く（パスワードのハッシュは返さない）。 */
+  findUsernameById?(id: string): Promise<string | null>;
 }
 
 const options = { algorithm: 2, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
@@ -41,6 +43,12 @@ export async function createCredentialService(repository: CredentialRepository) 
       const user = await repository.findByUsername(username);
       const valid = await verify(user?.passwordHash ?? dummyHash, password);
       return user && valid ? { id: user.id } : null;
+    },
+    /** セッションの本人のユーザー名。保存先が対応していなければ null。 */
+    async usernameOf(id: string): Promise<string | null> {
+      if (typeof id !== "string" || id.length === 0 || !repository.findUsernameById) return null;
+      const username = await repository.findUsernameById(id);
+      return validUsername(username) ? username : null;
     },
   };
 }

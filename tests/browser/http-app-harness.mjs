@@ -24,7 +24,7 @@ export const SAMPLE = {
  * 本番と同じ設定（HTTP API 版・focusMode 有効）でアプリを開く。通信は模擬 API（sessionStorage）で、Neon や実サーバーは使わない。
  * open(hash, { seed, user, focusMode }) で新しい状態から画面を開く。返す close をテストの finally で呼ぶ。
  */
-export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, permissions = [] } = {}) {
+export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, permissions = [], locale } = {}) {
   if (!executablePath) throw new Error("Chrome または Chromium が見つかりません。TENOTE_CHROME_PATH に実行ファイルを指定してください。");
   const cacheDir = await mkdtemp(join(tmpdir(), "tenote-http-app-"));
   const server = await createServer({ configFile: false, cacheDir, logLevel: "error", server: { host: "127.0.0.1", port: 0 } });
@@ -37,7 +37,7 @@ export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, 
   try {
     await server.listen();
     browser = await chromium.launch({ executablePath, headless: true });
-    const context = await browser.newContext({ viewport, permissions, acceptDownloads: true });
+    const context = await browser.newContext({ viewport, permissions, acceptDownloads: true, ...(locale ? { locale } : {}) });
     const page = await context.newPage();
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
     t?.diagnostic?.(`ヘッドレス Chromium ${browser.version()}。HTTP API 版・focusMode 有効。通信は模擬 API（sessionStorage）`);
@@ -53,6 +53,9 @@ export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, 
      */
     const open = async (hash = "", options = {}, target = page) => {
       // 同じ URL への移動は再読み込みにならないことがあるため、状態を消してから読み込み直す。
+      // hash だけが違う URL への移動は同じ文書の中の移動になり、アプリが共有リンクの出入りで開き直すと評価と競合するので、
+      // いったん空のページへ移ってから開く（毎回、新しい文書として読み込む）。
+      await target.goto("about:blank");
       await target.goto(url(hash, options));
       await target.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });
       await target.reload();
