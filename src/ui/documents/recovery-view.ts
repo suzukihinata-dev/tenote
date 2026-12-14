@@ -1,4 +1,5 @@
 import type { DeletedDocument, DocumentRecovery } from "../../contracts/recovery.ts";
+import { formatTimestamp } from "./document-list.ts";
 
 /**
  * 削除した記事の画面。上部に「アカウント › 削除した記事」の現在地を置き、一覧は画面を開くたびに読み込む
@@ -39,7 +40,7 @@ export function mountRecoveryView(root: HTMLElement, repository: DocumentRecover
     if (pending || disposed) return false;
     pending = true;
     retry.hidden = true;
-    status.textContent = "読み込み中…";
+    status.textContent = "読み込んでいます…";
     const revision = ++generation;
     let result;
     try { result = await repository.listDeleted(); }
@@ -53,7 +54,7 @@ export function mountRecoveryView(root: HTMLElement, repository: DocumentRecover
       const item = dom.createElement("li");
       const name = document.title.trim() || "無題の記事";
       const label = dom.createElement("span");
-      label.textContent = `${name}（復元期限 ${new Date(document.expiresAt).toLocaleString()}）`;
+      label.textContent = `${name}（復元期限 ${formatTimestamp(document.expiresAt)}）`;
       const restore = dom.createElement("button");
       restore.type = "button";
       restore.textContent = "復元";
@@ -74,7 +75,7 @@ export function mountRecoveryView(root: HTMLElement, repository: DocumentRecover
     pending = true;
     const index = Array.from(list.querySelectorAll("button")).findIndex(button => button === dom.activeElement);
     for (const button of list.querySelectorAll("button")) button.disabled = true;
-    status.textContent = "復元中…";
+    status.textContent = "復元しています…";
     let result;
     try { result = await repository.restore(document); }
     catch { result = { ok: false as const, error: "unavailable" as const }; }

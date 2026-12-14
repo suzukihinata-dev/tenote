@@ -21,7 +21,7 @@
 | `save(document)` | `TenoteDocument` 全体 | 保存後の `TenoteDocument` | `invalid_data`, `unavailable` |
 | `delete(id)` | 文字列ID | `undefined` | `not_found`, `unavailable` |
 
-`save` は同じIDがあれば置換、なければ新規作成する。IDと更新日時の生成元、競合・重複保存の方針は未決定。仮実装 `MemoryDocumentRepository` は入力検証や永続化を実装していない。一方 `IndexedDbDocumentRepository` はブラウザ内の保存部品であり、範囲の整合性を検証して書き込み確定後に成功を返す。契約外の詳細履歴は保存しない。アプリ本体は暫定の保存先として `IndexedDbDocumentRepository` を使う。
+`save` は同じIDがあれば置換、なければ新規作成する。IDと更新日時の生成元、競合・重複保存の方針は未決定。仮実装 `MemoryDocumentRepository` は入力検証や永続化を実装していない。一方 `IndexedDbDocumentRepository` はブラウザ内の保存部品であり、範囲の整合性を検証して書き込み確定後に成功を返す。契約外の詳細履歴は保存しない。アプリ本体の保存先は版によって異なり、本番（HTTP API 版）は `HttpDocumentRepository`、ログインのないローカル版と Neon Auth 版は `IndexedDbDocumentRepository` を使う（`src/ui/app.ts` の `openWorkspace`）。
 
 文書管理専用の追加インターフェース `CheckedDocumentRepository` は `saveIfUnchanged(document, expected)` と `deleteIfUnchanged(expected)` を提供する。保存時の `expected` は最後に読み込んだか保存した文書で、新規文書は `null`。削除時は一覧で確認した文書を渡す。現在の保存内容と一致しない場合は `conflict` を返し、書き込み・削除を行わない。IndexedDB では比較と操作を同じ読み書き処理で行う。保存中に次の編集があっても、実際に保存した内容を次回比較の基準とし、競合した編集は未保存のまま残す。この追加契約は共有の `DocumentRepository.save` / `delete` を置き換えず、それらの直接呼び出しには競合防止を適用しない。別の保存方式や実際の編集画面への統合時には契約を調整する。
 
@@ -39,11 +39,16 @@ else console.log(result.error);
 
 ## API・DB
 
-現時点で HTTP API やサーバーは存在しない。`DocumentRepository` をアプリ内部の呼び出し契約とする。既存の試作保存部品は IndexedDB の `tenote` データベースを使用し、外部送信やユーザー識別を行わない。これは以前の端末内保存案の試作である。現在は Neon 保存を前提とし、サーバー API、認証、アクセス制御、データの移行・復旧を設計・実装する必要がある。
+`DocumentRepository` をアプリ内部の呼び出し契約とし、保存先の実装を差し替える。
+
+- **本番（HTTP API 版）**：Vercel の関数（`api/`、処理の本体は `server/`）が、記事（`api/documents.ts`）・削除した記事の復元・共有（`api/shares.ts`・`api/shared.ts`）・公開記事とタグ（`api/articles.ts`）・プロフィール（`api/profile.ts`）・ユーザー名とパスワードの認証（`api/auth-*.ts`）を提供し、Neon の PostgreSQL に保存する。画面は同一オリジンの Cookie と CSRF トークンで呼び出す（`HttpDocumentRepository`・`HttpSharing`・`HttpPublications`）。記事の削除は削除日時を記録する論理削除で、30 日（720 時間）以内は所有者が復元でき、期限を過ぎた記事は後始末の処理（`api/cleanup.ts`）が削除する。
+- **ローカル版・Neon Auth 版**：保存部品は IndexedDB の `tenote` データベースを使い、記事を外部へ送らない。ユーザーの区別はなく、同じブラウザーを使える人は保存した記事を閲覧できる。
+
+画面の動作と確認の手順は [開発ガイド](DEVELOPMENT.md) を参照する。
 
 ## 画面と状態
 
-初期版の想定遷移は「文書一覧 → 文書編集 → 一覧」。アプリ本体はこの遷移を実装し、保存先は暫定で IndexedDB を使う。`EditorState` は `document`（未選択は `null`）、`isDirty`、`saveStatus` を持つ。編集は `isDirty=true`、保存開始は `saving`、成功は `saved`、失敗は `error` とする。保存中に編集された変更は未保存状態を維持し、それ以外の保存成功時は `isDirty=false` とする。競合時は保存せず `conflict` を返し、別文書としての保存を案内する。`EditorViewProps` は状態、`onTextChange(text): void`、`onSave(): void` を受け取る。アプリの編集画面はこの部品にタイトルと入力属性を組み合わせたもので、保存は文書管理の保存ボタンと ⌘S / Ctrl+S から行う。
+初期版の想定遷移は「文書一覧 → 文書編集 → 一覧」。アプリ本体はこの遷移を実装する（保存先は上の「API・DB」のとおり版によって異なる）。`EditorState` は `document`（未選択は `null`）、`isDirty`、`saveStatus` を持つ。編集は `isDirty=true`、保存開始は `saving`、成功は `saved`、失敗は `error` とする。保存中に編集された変更は未保存状態を維持し、それ以外の保存成功時は `isDirty=false` とする。競合時は保存せず `conflict` を返し、別文書としての保存を案内する。`EditorViewProps` は状態、`onTextChange(text): void`、`onSave(): void` を受け取る。アプリの編集画面はこの部品にタイトルと入力属性を組み合わせたもので、保存は文書管理の保存ボタンと ⌘S / Ctrl+S から行う。
 
 ## 境界の確認
 

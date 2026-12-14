@@ -21,7 +21,10 @@ export interface DocumentListOptions {
 
 function pad(value: number): string { return String(value).padStart(2, "0"); }
 
-/** 完全な日時（ツールチップ用）。端末の時計と設定で表示する。並び順の判定には使わない。 */
+/**
+ * 完全な日時（「2026/12/14 09:05」）。一覧のツールチップ、削除した記事の復元期限、共有の一覧で使う。
+ * 時刻は端末の時間帯で、書式はブラウザーの言語設定に左右されない。並び順の判定には使わない。
+ */
 export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;

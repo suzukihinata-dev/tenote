@@ -34,7 +34,7 @@ export function mountPublicationControls(
   const label = doc.createElement("label"); label.textContent = "タグ（カンマ区切り・最大10個）";
   const tags = doc.createElement("input"); tags.type = "text"; tags.placeholder = "例：日記, 読書"; label.append(tags);
   const nameNotice = doc.createElement("div"); nameNotice.className = "publication-name-notice"; nameNotice.dataset.displayNameNotice = ""; nameNotice.hidden = true;
-  const nameText = doc.createElement("p"); nameText.textContent = "表示名が未設定です。記事には『tenoteユーザー』と表示されます。";
+  const nameText = doc.createElement("p"); nameText.textContent = "表示名が未設定です。記事には『tenote ユーザー』と表示されます。";
   const profileLink = doc.createElement("a"); profileLink.href = "#account"; profileLink.textContent = "プロフィール設定を開く";
   const proceed = doc.createElement("button"); proceed.type = "button"; proceed.className = "button--secondary"; proceed.textContent = "このまま公開する";
   nameNotice.append(nameText, profileLink, proceed);
@@ -57,7 +57,7 @@ export function mountPublicationControls(
     proceed.disabled = publish.disabled;
     unpublish.disabled = busy || !loaded || !canOperate();
     if (!busy && loaded && !saved) { status.textContent = "公開するには、編集内容を保存してください。"; wasUnsaved = true; }
-    else if (!busy && loaded && saved && wasUnsaved) { status.textContent = published ? "公開中です。" : "非公開です。"; wasUnsaved = false; }
+    else if (!busy && loaded && saved && wasUnsaved) { status.textContent = published ? "公開中です。" : "下書きです（公開していません）。"; wasUnsaved = false; }
   };
   const id = initial.document?.id ?? "";
   const load = async () => {
@@ -66,7 +66,7 @@ export function mountPublicationControls(
       const value = await service.status(id); if (!alive) return;
       published = value.published; tags.value = value.tags.join(", "); unpublish.hidden = !published;
       publish.textContent = published ? "タグを更新" : "記事を公開";
-      loaded = true; status.textContent = published ? "公開中です。" : "非公開です。"; update(state); hooks.onPublishedChange?.(published);
+      loaded = true; status.textContent = published ? "公開中です。" : "下書きです（公開していません）。"; update(state); hooks.onPublishedChange?.(published);
     } catch { if (alive) { const retry = doc.createElement("button"); retry.type = "button"; retry.textContent = "再試行"; retry.addEventListener("click", () => { void load(); }); status.replaceChildren(doc.createTextNode("公開状態を読み込めませんでした。 "), retry); } }
   };
   /** 表示名が未設定のまま初めて公開するときだけ、公開の前に案内する。取得に失敗したときは案内せず、今の流れで続ける。 */

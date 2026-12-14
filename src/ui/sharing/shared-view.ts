@@ -36,7 +36,7 @@ export function mountSharedView(root: HTMLElement, service: HttpSharing, token: 
   panel.setAttribute("aria-label", "共有された記事");
   const status = dom.createElement("p");
   status.setAttribute("role", "status");
-  status.textContent = "共有された記事を読み込み中…";
+  status.textContent = "共有された記事を読み込んでいます…";
   panel.append(status);
   main.append(panel);
   shell.append(header, main);
