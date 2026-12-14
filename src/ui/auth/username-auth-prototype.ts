@@ -146,7 +146,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     return data.csrfToken;
   }
 
-  async function currentSession(): Promise<boolean> {
+  /** ログイン状態と、サーバーが返したときは本人のユーザー名（再読み込みの後もアカウント設定に出すため）。 */
+  async function currentSession(): Promise<{ authenticated: boolean; username: string | null }> {
     if (!transport) throw new Error("not configured");
     const response = await transport("/auth/session", { method: "GET" });
     if (!response.ok) throw new Error("session unavailable");
@@ -154,7 +155,8 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
     if (!data || typeof data !== "object" || !("authenticated" in data) || typeof data.authenticated !== "boolean") {
       throw new Error("bad session response");
     }
-    return data.authenticated;
+    const name = "username" in data && typeof data.username === "string" && data.username.length > 0 && data.username.length <= 128 ? data.username : null;
+    return { authenticated: data.authenticated, username: data.authenticated ? name : null };
   }
 
   toggle.addEventListener("click", () => {
@@ -188,7 +190,7 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
         // アカウントを作ったら、同じユーザー名とパスワードでそのままログインする（もう一度入力させない）。
         const response = await post("/auth/login");
         if (!response.ok) throw new Error("auth failed");
-        if (!await currentSession()) throw new Error("session unavailable after login");
+        if (!(await currentSession()).authenticated) throw new Error("session unavailable after login");
         authenticated = true;
         changeFromForm = fromForm;
         signedInName = username.value;
@@ -301,7 +303,9 @@ export function mountUsernameAuthPrototype(root: HTMLElement, transport: Usernam
   else void (async () => {
     status.textContent = "ログイン状態を確認しています…";
     try {
-      authenticated = await currentSession();
+      const session = await currentSession();
+      authenticated = session.authenticated;
+      if (session.username) signedInName = session.username;
       // ログイン中の表示（ユーザー名の行）が別にあるので、重ねて出さない。
       status.textContent = authenticated ? "" : "ログインしてください。";
     } catch { status.textContent = "ログイン状態を確認できませんでした。"; }

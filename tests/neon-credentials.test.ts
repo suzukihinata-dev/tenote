@@ -42,3 +42,14 @@ test("不存在を区別し、異常な応答や保存先エラーを握りつ�
   await assert.rejects(() => unavailable.findByUsername("name"), /unavailable/);
   await assert.rejects(() => unavailable.create("name", "hash"), /unavailable/);
 });
+
+test("ID からのユーザー名の検索は id_text をパラメータで比べ、パスワードのハッシュを読まない", async () => {
+  const calls: { sql: string; values: string[] }[] = [];
+  const repository = createPostgresCredentialRepository(async (sql, values) => { calls.push({ sql, values }); return [{ username: "木村" }]; });
+  assert.equal(await repository.findUsernameById!("11111111-1111-4111-8111-111111111111"), "木村");
+  assert.match(calls[0].sql, /^SELECT username FROM tenote_credentials WHERE id_text = \$1 LIMIT 1$/);
+  assert.equal(calls[0].sql.includes("password_hash"), false);
+  assert.deepEqual(calls[0].values, ["11111111-1111-4111-8111-111111111111"]);
+  assert.equal(await createPostgresCredentialRepository(async () => []).findUsernameById!("x"), null);
+  await assert.rejects(() => createPostgresCredentialRepository(async () => [{ username: 1 }]).findUsernameById!("x"), /不正/);
+});

@@ -198,3 +198,20 @@ test("ユーザー名ごとの制限を確認し、拒否・障害時は認証�
   assert.equal((await failed(req("/auth/login", "POST", postHeaders(c), loginBody))).status, 503);
   assert.deepEqual(state.calls, []);
 });
+
+test("ログイン状態の応答は、本人のユーザー名を含め、引けないときや障害ではログイン状態だけを返す", async () => {
+  for (const [usernameOf, expected] of [
+    [async (id: string) => id === "u1" ? "user" : null, { authenticated: true, username: "user" }],
+    [async () => null, { authenticated: true }],
+    [async () => { throw new Error("db down"); }, { authenticated: true }],
+  ] as const) {
+    const state = setup();
+    const handler = createAuthHttpHandler({ ...state.deps, credentials: { ...state.deps.credentials, usernameOf } });
+    const c = await csrf(handler);
+    const login = await handler(req("/auth/login", "POST", postHeaders(c), loginBody));
+    const sessionCookie = login.headers.get("set-cookie")!.split(";")[0];
+    assert.deepEqual(await (await handler(req("/auth/session", "GET", { cookie: sessionCookie }))).json(), expected);
+    // ログインしていない要求には、ユーザー名を返さない。
+    assert.deepEqual(await (await handler(req("/auth/session", "GET"))).json(), { authenticated: false });
+  }
+});

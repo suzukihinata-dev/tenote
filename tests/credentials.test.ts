@@ -46,3 +46,14 @@ test("空文字・不正な型・過大入力を拒否し、保存先障害は�
   const broken = await createCredentialService({ ...repository, async findByUsername() { throw new Error("storage unavailable"); } });
   await assert.rejects(() => broken.authenticate("user", "password"), /storage unavailable/);
 });
+
+test("usernameOf は保存先の ID から本人のユーザー名を返し、保存先が対応していなければ null", async () => {
+  const { repository } = createRepository();
+  const service = await createCredentialService(repository);
+  await service.register("木村", "秘密のパスワード");
+  assert.equal(await service.usernameOf("id-1"), null);
+  const withLookup = await createCredentialService({ ...repository, async findUsernameById(id) { return id === "id-1" ? "木村" : null; } });
+  assert.equal(await withLookup.usernameOf("id-1"), "木村");
+  assert.equal(await withLookup.usernameOf("id-2"), null);
+  assert.equal(await withLookup.usernameOf(""), null);
+});
