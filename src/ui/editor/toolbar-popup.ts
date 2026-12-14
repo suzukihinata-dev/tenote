@@ -23,6 +23,8 @@ export function createToolbarPopup(button: HTMLElement, popup: HTMLElement, opti
     // Esc で閉じて戻したフォーカスでは、ツールチップを出さない（次にフォーカスが外れるまで）。
     if (!next && focusButton) { button.setAttribute("data-tip-dismissed", ""); button.addEventListener("blur", () => button.removeAttribute("data-tip-dismissed"), { once: true }); }
   };
+  // パネルの操作から開いた確認ダイアログへの移動・ダイアログの中の操作では閉じない（確認を終えたらパネルに戻れるように）。
+  const inConfirm = (node: Node | null): boolean => node instanceof Element && node.closest("[data-confirm-dialog]") !== null;
   const contains = (node: Node | null): boolean => node !== null && (button.contains(node) || popup.contains(node));
   const onToggle = (): void => set(!open);
   const onKeydown = (event: KeyboardEvent): void => {
@@ -31,10 +33,10 @@ export function createToolbarPopup(button: HTMLElement, popup: HTMLElement, opti
   const onFocusOut = (event: FocusEvent): void => {
     // Tab で外へ出たら閉じる（relatedTarget が null のときはウィンドウや確認ダイアログの切り替えなので閉じない）。
     const next = event.relatedTarget as Node | null;
-    if (open && next && !contains(next)) set(false);
+    if (open && next && !contains(next) && !inConfirm(next)) set(false);
   };
   const onDocumentClick = (event: MouseEvent): void => {
-    if (!open || contains(event.target as Node)) return;
+    if (!open || contains(event.target as Node) || inConfirm(event.target as Node)) return;
     // 外側を押したら閉じる。ほかの入力欄を押して移ったフォーカスは奪わない。
     const active = doc.activeElement;
     set(false, !active || active === doc.body || contains(active));

@@ -36,7 +36,7 @@ const plan: Part[] = [["- 土曜：図書館\n- 日曜：買い物", "typed", "m
 const old: Part[] = [["もう使わないメモ。", "ime", "fast"]];
 
 /**
- * 画面確認とブラウザテストに使う見本データ。alice が公開記事・下書き・削除済み文書・共有リンクを持ち、
+ * 画面確認とブラウザテストに使う見本データ。alice が公開記事・下書き・削除済み記事・共有リンクを持ち、
  * bob は表示名を設定しないまま記事を1件公開している。パスワードはどちらも SAMPLE_PASSWORD。
  */
 export function sampleFakeApiState(user: string | null = null): FakeApiState {

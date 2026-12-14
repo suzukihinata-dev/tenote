@@ -88,7 +88,7 @@ export class DocumentSession {
     if (!this.state.document || this.saving) return { ok: false, error: "unavailable" };
     if (!id || id === this.state.document.id) return { ok: false, error: "invalid_data" };
     const original = cloneDocument(this.state.document);
-    const title = original.title.trim() ? original.title : "無題の文書";
+    const title = original.title.trim() ? original.title : "無題の記事";
     const copy: TenoteDocument = { ...original, id, title: `${title}（コピー）`, updatedAt };
     const sessionId = this.sessionId;
     const revision = this.revision;

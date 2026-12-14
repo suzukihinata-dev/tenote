@@ -8,7 +8,8 @@ export interface DocumentListActions {
   onOpen(id: string): void;
   onDelete(expected: TenoteDocument): Promise<CheckedDeleteResult>;
   onRefresh(): void;
-  onShare?(document: TenoteDocument): void;
+  /** 共有のダイアログを開く。閉じたときにフォーカスを戻せるよう、押したボタンも渡す。 */
+  onShare?(document: TenoteDocument, opener: HTMLElement): void;
 }
 
 export interface DocumentListOptions {
@@ -142,7 +143,7 @@ export class DocumentList {
   private focusKey(): [string, string] | null {
     const active = this.root.ownerDocument.activeElement;
     if (!active || !this.root.contains(active)) return null;
-    for (const name of ["data-create", "data-confirm-delete", "data-cancel-delete", "data-delete-id", "data-open-id"]) {
+    for (const name of ["data-create", "data-confirm-delete", "data-cancel-delete", "data-delete-id", "data-share-id", "data-open-id"]) {
       const value = active.getAttribute(name);
       if (value !== null) return [name, value];
     }
@@ -155,14 +156,14 @@ export class DocumentList {
     const doc = this.root.ownerDocument;
     const section = doc.createElement("section");
     section.className = "document-list";
-    section.setAttribute("aria-label", this.options.articleView ? "保存した記事" : "保存した文書");
+    section.setAttribute("aria-label", "保存した記事");
     const heading = doc.createElement(this.options.headingLevel ?? "h2");
-    heading.textContent = this.options.articleView ? "記事一覧" : "保存した文書";
+    heading.textContent = this.options.articleView ? "記事一覧" : "保存した記事";
     section.append(heading);
     if (this.documents.length === 0) {
       const empty = doc.createElement("p");
       empty.className = "document-list__empty";
-      empty.textContent = this.options.articleView ? "記事はまだありません。" : "保存した文書はありません。";
+      empty.textContent = this.options.articleView ? "記事はまだありません。" : "保存した記事はありません。";
       section.append(empty);
     }
     const list = doc.createElement("ul");
@@ -197,7 +198,10 @@ export class DocumentList {
       updated.title = `${formatTimestamp(document.updatedAt)} 更新`;
       item.append(updated);
       if (this.actions.onShare) {
-        item.append(this.iconButton("share2", `「${name}」を共有`, "共有", () => this.actions.onShare?.(structuredClone(document))));
+        const share = this.iconButton("share2", `「${name}」を共有`, "共有", () => this.actions.onShare?.(structuredClone(document), share));
+        // 一覧が描き直されても、閉じたダイアログから戻るボタンを見つけられるようにする。
+        share.dataset.shareId = document.id;
+        item.append(share);
       }
       const remove = this.iconButton("trash2", `「${name}」を削除`, "削除", () => {
         this.confirmingId = document.id;
@@ -216,7 +220,7 @@ export class DocumentList {
         question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
         const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
         confirm.dataset.confirmDelete = "";
-        confirm.className = "danger-button";
+        confirm.className = "button--danger";
         const cancel = this.button("キャンセル", () => {
           this.confirmingId = null;
           this.error = "";
@@ -235,6 +239,7 @@ export class DocumentList {
     const createItem = doc.createElement("li");
     createItem.className = "document-list__create";
     const create = this.button("", () => this.actions.onCreate());
+    create.className = "button--primary";
     create.dataset.create = "";
     const plus = createIcon(doc, "plus");
     create.append(plus, doc.createTextNode("新規作成"));

@@ -196,7 +196,7 @@ try {
     await compose("a");
     await cancel("");
     // 一部の IME は単一文字の変換候補を Esc で閉じると本文へ確定する。
-    // 実機確認用の空文書を保つため、確定していた場合はアプリの元に戻す操作で除去する。
+    // 実機確認用の空記事を保つため、確定していた場合はアプリの元に戻す操作で除去する。
     if (await value() !== "") {
       await page.keyboard.press("Meta+z");
       await sleep(300);

@@ -53,7 +53,20 @@ const scenes = {
     await openEditor(page, "朝の散歩");
     await page.getByRole("button", { name: "その他" }).click();
   } },
+  // 共有はダイアログ（一覧の共有アイコンから開く）。開いた直後と、共有リンクを作成した後を撮る。
   sharing: { hash: "documents", user: "alice", async run(page) { await page.getByRole("button", { name: "「朝の散歩」を共有" }).first().click(); } },
+  "share-dialog": { hash: "documents", user: "alice", async run(page) {
+    await page.getByRole("button", { name: "「朝の散歩」を共有" }).first().click();
+    await page.getByRole("button", { name: "共有リンクを作成" }).click();
+    await page.getByLabel("共有 URL（この画面で控えてください）").waitFor();
+  } },
+  // ブラウザー標準の confirm() の代わりのアプリ内の確認ダイアログ（未保存の変更を破棄する確認）。
+  "confirm-dialog": { hash: "documents", user: "alice", async run(page) {
+    await openEditor(page, "朝の散歩");
+    await page.getByLabel("本文", { exact: true }).first().fill("書き換えた本文");
+    await page.getByRole("button", { name: "記事一覧へ戻る" }).click();
+    await page.locator("dialog[data-confirm-dialog]").waitFor();
+  } },
   // 復元画面は開いたらすぐ一覧を読み込むので、操作はいらない。
   recovery: { hash: "recovery", user: "alice" },
   // 狭い幅では虫めがねで検索欄を開く（広い幅は常に出ている）。どちらも言葉を入れて撮る。

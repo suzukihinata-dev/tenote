@@ -25,7 +25,7 @@ const bodyLayout = body => body.evaluate(root => {
 });
 
 const isFocused = locator => locator.evaluate(element => element === document.activeElement);
-/** 画面の中の位置（スクロールに左右されないよう、文書の先頭からの位置）と大きさ。 */
+/** 画面の中の位置（スクロールに左右されないよう、記事の先頭からの位置）と大きさ。 */
 const boxOf = locator => locator.evaluate(element => {
   const rect = element.getBoundingClientRect();
   return { x: rect.x + window.scrollX, y: rect.y + window.scrollY, width: rect.width, height: rect.height };
@@ -257,7 +257,7 @@ test("共有ページ：公開記事と同じ外枠・ロゴ・冒頭の説明�
     // 見つからない共有リンクでも、同じ外枠とロゴの中に知らせる。
     await app.open(`share=${"Z".repeat(43)}`);
     const missing = page.locator("main.shell section.documents-panel [role=status]");
-    await missing.getByText("共有文書が見つからないか、公開が停止されています。", { exact: true }).waitFor();
+    await missing.getByText("共有リンクが見つからないか、共有が停止されています。", { exact: true }).waitFor();
     strictEqual(await page.locator("main.shell .app-header h1 a").textContent(), "tenote");
     strictEqual(await page.getByRole("switch").count(), 0);
   } finally { await app.close(); }

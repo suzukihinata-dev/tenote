@@ -3,7 +3,7 @@ import { HttpPublications } from "../../infrastructure/http-publications.ts";
 import { articleEmoji } from "./article-emoji.ts";
 
 /** 公開記事だけを表示する。応答が前後しても古い条件を上書きしない。 */
-export function mountFeed(root: HTMLElement, service: HttpPublications | null, openArticle: (id: string) => void, clearSearch: () => void = () => {}) {
+export function mountFeed(root: HTMLElement, service: HttpPublications | null, openArticle: (id: string) => void, clearSearch: () => void = () => {}, onFilterChange: () => void = () => {}) {
   const doc = root.ownerDocument;
   root.innerHTML = `<div class="feed-layout"><aside class="feed-sidebar" aria-label="タグ"><h2>タグ</h2><p>タグから記事を探す</p><div data-feed-tags></div></aside>
     <section class="feed-content" aria-labelledby="feed-title"><div class="feed-heading"><h2 id="feed-title">みんなの記事</h2></div><p data-feed-status role="status"></p><div class="article-grid" data-feed-cards></div><button type="button" data-feed-more hidden>もっと見る</button></section></div>`;
@@ -81,8 +81,16 @@ export function mountFeed(root: HTMLElement, service: HttpPublications | null, o
     };
     await loadPage();
   }
-  async function refresh(): Promise<void> { syncPressed(); title.textContent = q ? `「${q}」の検索結果` : tag ? `#${tag} の記事` : "みんなの記事"; await load(false); }
+  async function refresh(): Promise<void> { syncPressed(); onFilterChange(); title.textContent = q ? `「${q}」の検索結果` : tag ? `#${tag} の記事` : "みんなの記事"; await load(false); }
   more.addEventListener("click", () => { void load(true); });
   void loadTags(); void refresh();
-  return { search(value: string) { q = value.trim(); tag = ""; void refresh(); }, reload() { void loadTags(); void refresh(); } };
+  return {
+    search(value: string) { q = value.trim(); tag = ""; void refresh(); },
+    reload() { void loadTags(); void refresh(); },
+    /** 記事ページのタグから、そのタグで絞り込んだ状態にする。表示の更新は、続けて reload() を呼んで行う。 */
+    setTag(name: string) { tag = name; q = ""; clearSearch(); },
+    currentTag(): string { return q === "" ? tag : ""; },
+    /** 検索中の語（検索していなければ空）。 */
+    currentQuery(): string { return q; },
+  };
 }

@@ -3,13 +3,15 @@ import type { TenoteDocument, TextSpan } from "../../src/contracts/document.ts";
 import type { DocumentTransport } from "../../src/infrastructure/http-document-repository.ts";
 
 /**
- * 本番の HTTP API（認証・文書・共有・公開記事・プロフィール）を、ブラウザー内だけで模擬する。
+ * 本番の HTTP API（認証・記事・共有・公開記事・プロフィール）を、ブラウザー内だけで模擬する。
  * 状態は sessionStorage に JSON で保存し、再読み込みしても保つ。Neon や実サーバーには接続しない。
  * 応答の形は server/ 以下の実装に合わせる。入力検証は画面の確認に必要な範囲に限る。
  */
 export const FAKE_API_KEY = "tenote-fake-api";
 /** 失敗の再現用。sessionStorage のこのキーに "deleted-list"（削除一覧の取得）、"restore-conflict"（復元）をコンマ区切りで入れると、その操作が失敗する。 */
 export const FAKE_FAILURE_KEY = "tenote-fake-api-failures";
+/** 遅い通信の再現用。sessionStorage のこのキーにミリ秒を入れると、公開記事1件の取得をその分だけ遅らせる。 */
+export const FAKE_ARTICLE_DELAY_KEY = "tenote-fake-api-article-delay";
 const CSRF = "A".repeat(43);
 
 interface StoredDocument { owner: string; document: TenoteDocument; version: string; deleted: boolean; deletedAt: string | null }
@@ -104,6 +106,8 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
     // 公開記事（一覧・記事・タグはログイン不要）
     if (url.pathname === "/api/articles" && method === "GET" && !url.searchParams.has("status") && !url.searchParams.has("statuses")) {
       if (url.searchParams.has("id")) {
+        const wait = Number(storage.getItem(FAKE_ARTICLE_DELAY_KEY) ?? "0");
+        if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
         const id = url.searchParams.get("id") ?? "";
         const article = visible(state, id);
         if (!article) return json({ error: "記事が見つかりません" }, 404);
@@ -150,7 +154,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
         }
         const id = url.searchParams.get("status") ?? "";
         const source = state.documents[id];
-        if (!source || source.owner !== user || source.deleted) return json({ error: "文書が見つかりません" }, 404);
+        if (!source || source.owner !== user || source.deleted) return json({ error: "記事が見つかりません" }, 404);
         const article = state.articles[id];
         return json({ published: Boolean(article?.isPublic), tags: article?.tags ?? [] });
       }
@@ -158,7 +162,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
       const id = String(input.id ?? "");
       const source = state.documents[id];
       if (input.action === "publish") {
-        if (!source || source.owner !== user || source.deleted || source.version !== input.version) return json({ error: "保存済み文書が変更されました。開き直してください。" }, 409);
+        if (!source || source.owner !== user || source.deleted || source.version !== input.version) return json({ error: "保存済みの記事が変更されました。開き直してください。" }, 409);
         state.articles[id] = { owner: user, title: source.document.title, text: source.document.text, spans: source.document.spans,
           tags: Array.isArray(input.tags) ? input.tags.map(String) : [], publishedAt: new Date().toISOString(), isPublic: true, sourceVersion: source.version };
         save(state);
@@ -231,7 +235,7 @@ export function createFakeTransport(storage: Storage = sessionStorage): Document
   };
 }
 
-/** 区間ごとの入力属性から本文と範囲を作る。種類と速度の組を指定し、画面確認用の文書を用意する。 */
+/** 区間ごとの入力属性から本文と範囲を作る。種類と速度の組を指定し、画面確認用の記事を用意する。 */
 export function composeDocument(parts: ReadonlyArray<readonly [string, TextSpan["kind"] | null, TextSpan["speed"]?]>): { text: string; spans: TextSpan[] } {
   let text = "";
   const spans: TextSpan[] = [];

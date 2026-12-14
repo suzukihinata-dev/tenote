@@ -23,6 +23,15 @@ export interface ReaderBodyOptions {
   label?: string;
 }
 
+/** 読む画面の記事のタイトル（公開記事と共有ページで同じ見た目にする）。 */
+export function createArticleTitle(dom: Document, title: string): HTMLHeadingElement {
+  const heading = dom.createElement("h2");
+  heading.className = "article-title";
+  heading.tabIndex = -1;
+  heading.textContent = title.trim() || "無題の記事";
+  return heading;
+}
+
 /**
  * 読む画面（公開記事・共有ページ・Markdown プレビュー）の本文。Markdown を描画したまま文字に入力の色を付け、
  * 本文の右上の切り替えで「色付き」と「単色」を切り替える。本文の下に色付きの別の表示は置かない。

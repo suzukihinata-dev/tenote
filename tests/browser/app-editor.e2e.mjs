@@ -2,8 +2,9 @@ import { test } from "node:test";
 import { strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
 import { readRanges } from "./attribute-helpers.mjs";
+import { answerConfirm, DISCARD, SIGN_OUT } from "./confirm-helpers.mjs";
 
-test("認証後に新規文書を作り、本文を編集し元に戻せる", { timeout: 30000 }, async (t) => {
+test("認証後に新規記事を作り、本文を編集し元に戻せる", { timeout: 30000 }, async (t) => {
   const { page, mount, close } = await openApp(t, { permissions: ["clipboard-read", "clipboard-write"] });
   try {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -38,20 +39,19 @@ test("認証後に新規文書を作り、本文を編集し元に戻せる", { 
     await field.focus();
     await page.keyboard.press(`${modifier}+z`);
     strictEqual(await field.inputValue(), "a\n日本語c");
-    // 保存はブラウザ内の暫定な保存先へ行う。編集画面自身の保存ボタンは出さず、文書管理のものを一つだけ出す。
+    // 保存はブラウザ内の暫定な保存先へ行う。編集画面自身の保存ボタンは出さず、記事管理のものを一つだけ出す。
     strictEqual(await page.getByRole("button", { name: "保存", exact: true }).count(), 1);
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
 
     // 保存していない変更があるままログアウトするときは確認を求められる。キャンセルすると編集を続けられる。
-    const question = "保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？";
     // ログアウトはアカウントのメニューから行う。
     await page.getByRole("button", { name: "アカウント", exact: true }).click();
-    page.once("dialog", async dialog => { strictEqual(dialog.message(), question); await dialog.dismiss(); });
     await page.getByRole("button", { name: "ログアウト" }).click();
+    await answerConfirm(page, "cancel", SIGN_OUT);
     strictEqual(await field.inputValue(), "a\n日本語c");
     await page.getByRole("button", { name: "アカウント", exact: true }).click();
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "ログアウト" }).click();
+    await answerConfirm(page, "ok", SIGN_OUT);
     await page.getByLabel("メールアドレス").waitFor();
     strictEqual(await field.count(), 0);
     strictEqual(await page.locator("[data-documents]").isHidden(), true);

@@ -20,10 +20,7 @@
 
 ## タスク
 
-デザインレビューにもとづく画面の修正（親Issue [#139](https://github.com/suzukihinata-dev/tenote/issues/139)）。R1-061 から R1-065 の順に、PR を積み重ねて進める。main へのマージと本番反映は利用者の確認後に行う。
-
-- [ ] R1-065 アカウント・共有・用語・記事ページを整える @suzukihinata-dev ([#144](https://github.com/suzukihinata-dev/tenote/issues/144))
-  - 完了条件：危険な操作のボタンを区別し、共有をダイアログにし、アカウント設定の並びと用語（記事・タグ・公開・共有）をそろえる。記事ページと画面ごとのタイトル・favicon・アプリ内の確認ダイアログを整える。
+デザインレビューにもとづく画面の修正（親Issue [#139](https://github.com/suzukihinata-dev/tenote/issues/139)）は、R1-061 から R1-065 を PR に積み重ねて develop へ出した（記録は `ARCHIVE.md`）。main へのマージと本番反映は利用者の確認後に行う。
 
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。

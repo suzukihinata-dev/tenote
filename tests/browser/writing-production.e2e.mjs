@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { ok, strictEqual } from "node:assert";
 import { readFile } from "node:fs/promises";
 import { openHttpApp, SAMPLE } from "./http-app-harness.mjs";
+import { answerConfirm, confirmDialogOf, PUBLISH, UNPUBLISH } from "./confirm-helpers.mjs";
 
 // 本番と同じ設定（HTTP API 版・focusMode 有効）で、記事一覧の行、執筆画面のツールバー、公開設定のパネル、「…」のメニュー、
 // 入力欄の太さ、公開中・下書きのバッジ、表示名の案内を確かめる。通信は模擬 API。
@@ -136,11 +137,13 @@ test("行のどこを押しても記事が開き、共有・削除のアイコ�
       await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
       await page.locator(".document-list__row").first().waitFor();
     }
-    // 共有のアイコンは、記事を開かずに共有の画面を開く。
+    // 共有のアイコンは、記事を開かずに共有のダイアログを開く。Esc で閉じると、共有のアイコンにフォーカスが戻る。
     await walk.getByRole("button", { name: "「朝の散歩」を共有" }).click();
-    await page.locator('[data-view="sharing"]').waitFor({ state: "visible" });
+    await page.getByRole("dialog", { name: "「朝の散歩」の共有" }).waitFor();
     strictEqual(await body(page).count(), 0);
-    await page.locator("[data-view-button='documents']").click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    strictEqual(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "「朝の散歩」を共有");
     await page.locator(".document-list__row").first().waitFor();
     // 削除のアイコンは、記事を開かずに行の中で確認を出す。確認中は2行になり、キャンセルで1行に戻る。
     const plan = row(page, "週末の計画");
@@ -258,14 +261,14 @@ test("公開設定のパネルが開閉し、タグの入力と公開・取り�
     // 未保存の間は公開できず、保存してから、タグを入れて公開できる。
     await toggle.click();
     await page.getByLabel("タグ（カンマ区切り・最大10個）").fill("メモ, 週末");
-    page.once("dialog", dialog => { void dialog.accept(); });
     await panel.getByRole("button", { name: "記事を公開", exact: true }).click();
+    await answerConfirm(page, "ok", PUBLISH);
     await panel.getByText("公開しました。", { exact: true }).waitFor();
     await page.locator('[data-publication-badge="published"]').waitFor();
     await page.getByText("保存すると、公開中の記事も更新されます", { exact: true }).waitFor();
     // 公開を取り消すと、下書きに戻る。
-    page.once("dialog", dialog => { void dialog.accept(); });
     await panel.getByRole("button", { name: "公開を取り消す" }).click();
+    await answerConfirm(page, "ok", UNPUBLISH);
     await panel.getByText("公開を取り消しました。", { exact: true }).waitFor();
     await page.locator('[data-publication-badge="draft"]').waitFor();
     strictEqual(await page.getByText("保存すると、公開中の記事も更新されます").isVisible(), false);
@@ -324,19 +327,17 @@ test("表示名が未設定のまま公開しようとすると、公開の前�
     await page.getByText("保存しました。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "公開設定", exact: true }).click();
     const panel = page.locator(".publication-controls");
-    let confirms = 0;
-    page.on("dialog", dialog => { confirms++; void dialog.accept(); });
     await panel.getByRole("button", { name: "記事を公開", exact: true }).click();
     const notice = panel.locator("[data-display-name-notice]");
     await notice.waitFor();
     await notice.getByText("表示名が未設定です。記事には『tenoteユーザー』と表示されます。", { exact: true }).waitFor();
     const link = notice.getByRole("link", { name: "プロフィール設定を開く" });
     strictEqual(await link.getAttribute("href"), "#account");
-    strictEqual(confirms, 0, "案内は公開の確認の前に出る");
+    strictEqual(await confirmDialogOf(page).count(), 0, "案内は公開の確認の前に出る");
     // 「このまま公開する」で、今の流れ（確認 → 公開）に進む。
     await notice.getByRole("button", { name: "このまま公開する" }).click();
+    await answerConfirm(page, "ok", PUBLISH);
     await panel.getByText("公開しました。", { exact: true }).waitFor();
-    strictEqual(confirms, 1);
     await page.locator('[data-publication-badge="published"]').waitFor();
     // 案内のリンクは、アカウント設定のプロフィール設定へ移る。
     await open("documents", { user: "bob" });
@@ -356,13 +357,8 @@ test("表示名が未設定のまま公開しようとすると、公開の前�
     await open("documents", { user: "alice" });
     await openArticle(page, "週末の計画");
     await page.getByRole("button", { name: "公開設定", exact: true }).click();
-    let aliceConfirms = 0;
-    page.removeAllListeners("dialog");
-    page.on("dialog", dialog => { aliceConfirms++; void dialog.dismiss(); });
     await page.locator(".publication-controls").getByRole("button", { name: "記事を公開", exact: true }).click();
-    await page.waitForFunction(() => true);
-    await page.waitForTimeout(300);
-    strictEqual(aliceConfirms, 1);
+    await answerConfirm(page, "cancel", PUBLISH);
     strictEqual(await page.locator("[data-display-name-notice]").isVisible(), false);
   } finally { await close(); }
 });

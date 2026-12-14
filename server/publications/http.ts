@@ -56,7 +56,7 @@ export function createPublicationHttpHandler(deps: { publications: Repository; s
         }
         if (url.pathname === "/api/articles" && [...url.searchParams.keys()].length === 1 && url.searchParams.get("status")) {
           const result = await deps.publications.status(session.userId, url.searchParams.get("status")!);
-          return result ? json(200, result) : json(404, { error: "文書が見つかりません" });
+          return result ? json(200, result) : json(404, { error: "記事が見つかりません" });
         }
         return json(400, { error: "入力を確認してください" });
       }
@@ -68,7 +68,7 @@ export function createPublicationHttpHandler(deps: { publications: Repository; s
       }
       if (url.pathname === "/api/articles" && body.action === "publish" && exact(body, ["action", "id", "version", "tags"]) &&
         typeof body.id === "string" && typeof body.version === "string" && normalizeTags(body.tags)) {
-        return await deps.publications.publish(session.userId, body.id, body.version, body.tags) ? json(200, { ok: true }) : json(409, { error: "保存済み文書が変更されました。開き直してください。" });
+        return await deps.publications.publish(session.userId, body.id, body.version, body.tags) ? json(200, { ok: true }) : json(409, { error: "保存済みの記事が変更されました。開き直してください。" });
       }
       if (url.pathname === "/api/articles" && body.action === "unpublish" && exact(body, ["action", "id"]) && typeof body.id === "string") {
         return await deps.publications.unpublish(session.userId, body.id) ? json(200, { ok: true }) : json(404, { error: "記事が見つかりません" });

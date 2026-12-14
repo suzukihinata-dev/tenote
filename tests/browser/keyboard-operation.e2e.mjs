@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
+import { answerConfirm, DISCARD, SIGN_OUT } from "./confirm-helpers.mjs";
 
-test("キーボードだけで文書の作成・編集・保存・削除と表示の確認・書き出し・ログアウトを行える", { timeout: 60000 }, async (t) => {
+test("キーボードだけで記事の作成・編集・保存・削除と表示の確認・書き出し・ログアウトを行える", { timeout: 60000 }, async (t) => {
   const { page, mount, focused, close } = await openApp(t);
   try {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -15,8 +16,6 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
       for (let index = 0; index < times; index++) await page.keyboard.press("Shift+Tab");
       strictEqual(await focused(), name);
     };
-    const discardQuestion = "保存されていない変更があります。破棄しますか？";
-    const signOutQuestion = "保存していない変更や保存中の内容は失われることがあります。ログアウトしますか？";
 
     await mount();
     strictEqual(await focused(), "body");
@@ -105,7 +104,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     // タイトルを入力し、ツールバーの「保存」へ Shift+Tab で戻って Enter で保存する（ツールバーは編集画面の先頭にある）。
     await back("詳しく（入力の色）");
     await back("タイトル");
-    await page.keyboard.type("鍵盤の文書");
+    await page.keyboard.type("鍵盤の記事");
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
     await back("その他");
     await back("保存");
@@ -113,7 +112,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.getByText("保存しました。", { exact: true }).waitFor();
     strictEqual(await focused(), "保存");
 
-    // 一覧の最後の行の「新規作成」へ戻り、Enter で別の文書を作る。本文でショートカットを押しても保存できる。
+    // 一覧の最後の行の「新規作成」へ戻り、Enter で別の記事を作る。本文でショートカットを押しても保存できる。
     await back("プレビュー");
     await back("新規作成");
     await page.keyboard.press("Enter");
@@ -130,22 +129,22 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await back("保存");
     await back("プレビュー");
     await back("新規作成");
-    await back("「鍵盤の文書」を削除");
+    await back("「鍵盤の記事」を削除");
     await page.keyboard.press("Enter");
-    await page.getByText("「鍵盤の文書」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
+    await page.getByText("「鍵盤の記事」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
     strictEqual(await focused(), "削除する");
     await tab("キャンセル");
     await page.keyboard.press("Enter");
-    strictEqual(await page.getByRole("button", { name: "鍵盤の文書", exact: true }).count(), 1);
-    strictEqual(await focused(), "「鍵盤の文書」を削除");
+    strictEqual(await page.getByRole("button", { name: "鍵盤の記事", exact: true }).count(), 1);
+    strictEqual(await focused(), "「鍵盤の記事」を削除");
     // もう一度押して「削除する」で確定すると一覧から消え、フォーカスは「新規作成」へ移る。
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "削除する");
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "鍵盤の文書", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "鍵盤の記事", exact: true }).waitFor({ state: "detached" });
     strictEqual(await focused(), "新規作成");
 
-    // 開いている文書に保存していない変更があるまま別の文書を作るときは確認を求められる。
+    // 開いている記事に保存していない変更があるまま別の記事を作るときは確認を求められる。
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
     await page.keyboard.type("x");
@@ -154,11 +153,13 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await back("保存");
     await back("プレビュー");
     await back("新規作成");
-    page.once("dialog", async dialog => { const message = dialog.message(); await dialog.dismiss(); strictEqual(message, discardQuestion); });
     await page.keyboard.press("Enter");
+    await answerConfirm(page, "cancel", DISCARD);
+    // 閉じたら、押した「新規作成」へフォーカスが戻る。
+    strictEqual(await focused(), "新規作成");
     strictEqual(await field.inputValue(), "x");
-    page.once("dialog", dialog => dialog.accept());
     await page.keyboard.press("Enter");
+    await answerConfirm(page, "ok", DISCARD);
     strictEqual(await focused(), "本文");
     strictEqual(await field.inputValue(), "");
 
@@ -182,8 +183,8 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await account.getAttribute("aria-expanded"), "true");
     await tab("アカウント設定");
     await tab("ログアウト");
-    page.once("dialog", async dialog => { const message = dialog.message(); await dialog.dismiss(); strictEqual(message, signOutQuestion); });
     await page.keyboard.press("Enter");
+    await answerConfirm(page, "cancel", SIGN_OUT);
     // 項目を選ぶとメニューが閉じ、フォーカスはアカウントのボタンへ戻る。確認をキャンセルすると編集は保たれる。
     strictEqual(await focused(), "アカウント");
     strictEqual(await account.getAttribute("aria-expanded"), "false");
@@ -198,8 +199,8 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press("Enter");
     await tab("アカウント設定");
     await tab("ログアウト");
-    page.once("dialog", dialog => dialog.accept());
     await page.keyboard.press("Enter");
+    await answerConfirm(page, "ok", SIGN_OUT);
     await page.getByLabel("メールアドレス").waitFor();
     strictEqual(await field.count(), 0);
     strictEqual(await focused(), "メールアドレス");

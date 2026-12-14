@@ -22,7 +22,7 @@ async function withDocument(run: (dom: Document) => void): Promise<void> {
 const texts = (root: Element, selector: string): string[] =>
   Array.from(root.querySelectorAll(selector)).map((item) => item.textContent ?? "");
 
-/** 十の区分すべてを1文字ずつ含む文書。 */
+/** 十の区分すべてを1文字ずつ含む記事。 */
 const allCategories: TenoteDocument = { ...base, text: "あいうえおかきくけこ", spans: [
   { start: 0, end: 1, kind: "typed", speed: "fast" },
   { start: 1, end: 2, kind: "typed", speed: "medium" },
@@ -172,7 +172,7 @@ test("「詳しく」は限界の説明・見た目ごとの凡例・範囲ご�
   });
 });
 
-test("未入力の文書でも限界の説明と凡例を示し、範囲の見出しは出さない", async () => {
+test("未入力の記事でも限界の説明と凡例を示し、範囲の見出しは出さない", async () => {
   await withDocument((dom) => {
     for (const view of [createAttributeDetails(dom, base), createAttributeDetails(dom, null)]) {
       assert.deepEqual(texts(view, "h3"), ["表示の限界", "凡例"]);

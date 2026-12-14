@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { openHttpApp } from "./http-app-harness.mjs";
+import { answerConfirm, confirmDialogOf, DISCARD } from "./confirm-helpers.mjs";
 
 // 本番と同じ設定（HTTP API 版・focusMode 有効）で、ヘッダーのアイコンのナビ、アカウントのメニュー、検索欄、
 // 編集中の記事への復帰、復元画面のパンくずを確かめる。通信は模擬 API。
@@ -206,9 +207,8 @@ test("未ログイン：アカウントのボタンでログイン画面が開�
 test("編集中の記事へ、フィードやアカウント設定から「記事を書く」で戻れる（未保存の変更のまま・確認なし）", { timeout: 90000 }, async t => {
   const { page, open, close } = await openHttpApp(t);
   try {
-    let dialogs = 0;
-    let acceptNext = null;
-    page.on("dialog", async dialog => { dialogs++; if (acceptNext === null) await dialog.dismiss(); else await dialog.accept(); });
+    // アプリ内の確認ダイアログが開いていないことを確かめる。
+    const noConfirm = async message => strictEqual(await confirmDialogOf(page).count(), 0, message);
     await open("feed", { user: "alice" });
     const write = page.getByRole("button", { name: "記事を書く", exact: true });
     await write.click();
@@ -237,25 +237,23 @@ test("編集中の記事へ、フィードやアカウント設定から「記�
     await page.getByRole("heading", { name: "はじめての投稿" }).first().waitFor();
     await write.click();
     strictEqual(await field.inputValue(), edited);
-    strictEqual(dialogs, 0, "別の画面から戻るときは確認を出さない");
+    await noConfirm("別の画面から戻るときは確認を出さない");
 
     // 編集画面で「記事を書く」を押すと「← 記事一覧へ戻る」と同じ動作：未保存なら破棄の確認、キャンセルなら編集画面に残る。
     await write.click();
-    strictEqual(dialogs, 1);
+    await answerConfirm(page, "cancel", DISCARD);
     strictEqual(await field.inputValue(), edited);
     // 承認すると一覧へ戻る。
-    acceptNext = true;
     await write.click();
-    strictEqual(dialogs, 2);
+    await answerConfirm(page, "ok", DISCARD);
     await page.getByRole("button", { name: "新規作成" }).waitFor();
     strictEqual(await field.count(), 0);
     // 未保存の変更がないときは、確認なしで一覧に戻る。
-    acceptNext = null;
     await page.locator("[data-documents]").getByText("朝の散歩", { exact: true }).first().click();
     await field.waitFor();
     await write.click();
     await page.getByRole("button", { name: "新規作成" }).waitFor();
-    strictEqual(dialogs, 2);
+    await noConfirm("未保存の変更がなければ確認しない");
     // 一覧を開いているだけ（編集していない）の状態で別の画面から戻っても、一覧が出る。
     await page.getByRole("button", { name: "フィード", exact: true }).click();
     await write.click();

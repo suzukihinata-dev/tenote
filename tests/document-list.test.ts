@@ -10,7 +10,7 @@ const docs: TenoteDocument[] = [
   { id: "2", title: "二つ目", text: "b", spans: [], updatedAt: "2026-01-01T00:00:00.000Z" },
 ];
 
-test("文書を識別して開き、削除の取り消し・失敗後の再試行を扱う", async () => {
+test("記事を識別して開き、削除の取り消し・失敗後の再試行を扱う", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);

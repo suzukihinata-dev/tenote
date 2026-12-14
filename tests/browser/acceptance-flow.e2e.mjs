@@ -31,7 +31,7 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
 
     await mount({ controlledClock: true });
 
-    // 1. 文書を作成し、日本語の変換を含む文章を入力する。
+    // 1. 記事を作成し、日本語の変換を含む文章を入力する。
     await page.getByRole("button", { name: "新規作成" }).click();
     await title.fill("受け入れ確認");
     await field.focus();
@@ -134,7 +134,7 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
     await remove();
     await page.getByRole("button", { name: "削除する", exact: true }).click();
     await page.getByRole("button", { name: "受け入れ確認", exact: true }).waitFor({ state: "detached" });
-    await page.getByText("文書を削除しました。", { exact: true }).waitFor();
+    await page.getByText("記事を削除しました。", { exact: true }).waitFor();
     await mount({ controlledClock: true });
     strictEqual(await page.getByRole("button", { name: "受け入れ確認", exact: true }).count(), 0);
   } finally {

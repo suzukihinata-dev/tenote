@@ -78,7 +78,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     // キー操作と一致しない挿入は、直接入力と判定せず入力元を不明にする。
     await page.keyboard.insertText("あ");
     deepStrictEqual((await ranges()).at(-1), sourceUnknown("あ"));
-    // 変換中は文書を変えず、計測できない確定範囲は日本語変換・速度不明にする。
+    // 変換中は記事を変えず、計測できない確定範囲は日本語変換・速度不明にする。
     const protocol = await context.newCDPSession(page);
     const compose = (text) => protocol.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
     await compose("きょう");
@@ -109,7 +109,7 @@ test("測定値や入力元を取得できない操作が、定義済みの不�
     deepStrictEqual(await ranges(), [sourceUnknown(`${beforeUnidentified}?`)]);
     strictEqual(await page.getByRole("status").textContent(), "入力操作を特定できなかったため、入力属性を不明にしました。");
 
-    // 入力属性のない読み込み済みの文書は、推測せず全体を入力元不明として表示する。
+    // 入力属性のない読み込み済みの記事は、推測せず全体を入力元不明として表示する。
     await mount("loaded", "保存前に属性を失った本文", []);
     deepStrictEqual(await ranges(), [sourceUnknown("保存前に属性を失った本文")]);
     strictEqual(await page.getByRole("status").textContent(), "");

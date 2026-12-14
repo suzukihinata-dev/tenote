@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
+import { answerConfirm, DELETE_ACCOUNT, SIGN_OUT } from "./confirm-helpers.mjs";
 
 test("試験用の認証と HTTP 保存先を実際の編集画面に接続し、再読込とアカウント分離を確認する", { timeout: 60000 }, async t => {
   const { page, origin, close } = await openApp(t);
@@ -109,8 +110,8 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "文章", exact: true }).click();
     strictEqual(await page.getByLabel("本文").inputValue(), "hello");
     await page.getByLabel("本文").fill("hello!");
-    page.once("dialog", dialog => dialog.dismiss());
     await menu("logout");
+    await answerConfirm(page, "cancel", SIGN_OUT);
     strictEqual(await page.getByLabel("本文").inputValue(), "hello!");
     await page.locator('[data-view-button="documents"]').click();
     await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -136,11 +137,14 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.getByText("保存しました。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "「文章」を共有" }).click();
-    // 共有の画面を開いたら、フォーカスは共有の画面の見出しにある。
-    strictEqual(await page.evaluate(() => document.activeElement?.tagName + ":" + document.activeElement?.textContent), "H3:「文章」の共有");
+    // 共有はダイアログで開き、フォーカスはダイアログの見出し「「文章」の共有」にある（読み上げでダイアログの名前が分かる）。
+    await page.getByRole("dialog", { name: "「文章」の共有" }).waitFor();
+    strictEqual(await page.evaluate(() => document.activeElement?.closest("dialog") !== null && document.activeElement?.tagName + ":" + document.activeElement?.textContent), "H2:「文章」の共有");
     await page.getByRole("button", { name: "共有リンクを作成" }).click();
     const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();
     strictEqual(new URL(shareUrl).hash, `#share=${"A".repeat(43)}`);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
     await menu("logout");
     // ログアウトの完了（URL が #account にそろう）を待ってから、共有リンクへ移る。
     await page.waitForFunction(() => location.hash === "#account");
@@ -154,27 +158,29 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     await mount();
     await login("alice");
     await page.getByRole("button", { name: "「文章」を共有" }).click();
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: /有効の共有を停止/ }).click();
+    await answerConfirm(page, "ok", { title: "この共有リンクを停止しますか？", confirmLabel: "共有を停止", danger: true });
     await page.getByText("共有を停止しました。", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
     await menu("logout");
     // ログアウトの完了（URL が #account にそろう）を待ってから、共有リンクへ移る。
     await page.waitForFunction(() => location.hash === "#account");
     await page.evaluate(url => history.replaceState(null, "", url), shareUrl);
     await mount();
-    await page.getByText("共有文書が見つからないか、公開が停止されています。", { exact: true }).waitFor();
+    await page.getByText("共有リンクが見つからないか、共有が停止されています。", { exact: true }).waitFor();
     await page.evaluate(() => history.replaceState(null, "", "/"));
     await mount();
     await login("alice");
     await menu("account");
     await page.getByRole("button", { name: "アカウント削除へ進む" }).click();
     await page.getByLabel("本人確認のため現在のパスワードを入力").fill("wrong");
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "アカウントと保存データを削除" }).click();
+    await answerConfirm(page, "ok", DELETE_ACCOUNT);
     await page.getByText("アカウントを削除できませんでした。入力内容と接続を確認してください。", { exact: true }).waitFor();
     await page.getByLabel("本人確認のため現在のパスワードを入力").fill("password");
-    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "アカウントと保存データを削除" }).click();
+    await answerConfirm(page, "ok", DELETE_ACCOUNT);
     await page.getByText("アカウントと保存データを削除しました。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "アカウントを作成する" }).waitFor();
     strictEqual(await page.getByRole("button", { name: "文章", exact: true }).count(), 0);

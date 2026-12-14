@@ -2,8 +2,9 @@ import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { openApp } from "./app-harness.mjs";
 import { looks } from "./attribute-helpers.mjs";
+import { answerConfirm, DISCARD, SIGN_OUT } from "./confirm-helpers.mjs";
 
-test("アプリで保存した文書を再読み込み後に開き、本文と属性の表示を復元して編集を続けられる", { timeout: 60000 }, async (t) => {
+test("アプリで保存した記事を再読み込み後に開き、本文と属性の表示を復元して編集を続けられる", { timeout: 60000 }, async (t) => {
   const { page, context, mount, ranges, setTime, close } = await openApp(t, { permissions: ["clipboard-read", "clipboard-write"] });
   try {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -12,7 +13,7 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     const save = () => page.getByRole("button", { name: "保存", exact: true }).click();
     const saved = () => page.getByText("保存しました。", { exact: true }).waitFor();
     const clickDocument = (name) => page.getByRole("button", { name, exact: true }).click();
-    /** 一覧から文書を開き、編集画面がその文書に切り替わるまで待つ。 */
+    /** 一覧から記事を開き、編集画面がその記事に切り替わるまで待つ。 */
     const open = async (name) => {
       await clickDocument(name);
       await page.waitForFunction((name) => document.querySelector("input[aria-label=タイトル]")?.value === name, name);
@@ -25,17 +26,17 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
 
     await mount({ controlledClock: true });
     // 保存先の説明は執筆画面ではなく、アカウント設定の「保存とデータについて」に出る（執筆画面には出ない）。
-    strictEqual(await page.getByText(/保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます/).isVisible(), false);
+    strictEqual(await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザ内にだけ保存されます/).isVisible(), false);
     await page.locator('[data-view-button="account"]').click();
     await page.locator('[data-account-item="account"]').click();
     await page.getByRole("heading", { name: "保存とデータについて" }).waitFor();
-    await page.getByText(/保存は暫定の仕組みで、文書はこのブラウザ内にだけ保存されます/).waitFor();
-    await page.getByText(/別のアカウントでログインしても保存された文書を読んだり変更したりできます/).waitFor();
+    await page.getByText(/保存は暫定の仕組みで、記事はこのブラウザ内にだけ保存されます/).waitFor();
+    await page.getByText(/別のアカウントでログインしても保存された記事を読んだり変更したりできます/).waitFor();
     await page.locator('[data-view-button="documents"]').click();
 
-    // 入力属性を持つ文書を作る。速度は注入した時計で決める。
+    // 入力属性を持つ記事を作る。速度は注入した時計で決める。
     await page.getByRole("button", { name: "新規作成" }).click();
-    await title.fill("最初の文書");
+    await title.fill("最初の記事");
     await field.focus();
     await page.keyboard.type("a");
     await setTime(1300);
@@ -59,35 +60,33 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     await saved();
     strictEqual(await page.getByText("未保存の変更があります。", { exact: true }).count(), 0);
     await mount({ controlledClock: true });
-    deepStrictEqual(await savedList(), ["最初の文書"]);
-    await open("最初の文書");
-    strictEqual(await title.inputValue(), "最初の文書");
+    deepStrictEqual(await savedList(), ["最初の記事"]);
+    await open("最初の記事");
+    strictEqual(await title.inputValue(), "最初の記事");
     strictEqual(await field.inputValue(), firstText);
     deepStrictEqual(await ranges(), firstRanges);
 
-    // 別の文書を保存し、一覧で識別して開ける。
+    // 別の記事を保存し、一覧で識別して開ける。
     await page.getByRole("button", { name: "新規作成" }).click();
     strictEqual(await field.inputValue(), "");
-    await title.fill("二つ目の文書");
+    await title.fill("二つ目の記事");
     await field.focus();
     await page.keyboard.type("second");
     await save();
     await saved();
-    deepStrictEqual(await savedList(), ["二つ目の文書", "最初の文書"]);
+    deepStrictEqual(await savedList(), ["二つ目の記事", "最初の記事"]);
     await mount({ controlledClock: true });
-    await open("二つ目の文書");
+    await open("二つ目の記事");
     strictEqual(await field.inputValue(), "second");
 
     // 保存していない変更があるまま切り替えようとすると確認を求められる。キャンセルすると編集を保ち、承諾すると切り替わる。
     await typeAtEnd("2");
-    page.once("dialog", async dialog => {
-      strictEqual(dialog.message(), "保存されていない変更があります。破棄しますか？");
-      await dialog.dismiss();
-    });
-    await clickDocument("最初の文書");
+    await clickDocument("最初の記事");
+    await answerConfirm(page, "cancel", DISCARD);
     strictEqual(await field.inputValue(), "second2");
-    page.once("dialog", dialog => dialog.accept());
-    await open("最初の文書");
+    const opening = open("最初の記事");
+    await answerConfirm(page, "ok", DISCARD);
+    await opening;
     strictEqual(await field.inputValue(), firstText);
     deepStrictEqual(await ranges(), firstRanges);
 
@@ -95,29 +94,29 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     await typeAtEnd("!");
     await save();
     await saved();
-    await open("二つ目の文書");
+    await open("二つ目の記事");
     strictEqual(await field.inputValue(), "second");
     await typeAtEnd("2");
     await save();
     await saved();
     await mount({ controlledClock: true });
-    deepStrictEqual(await savedList(), ["二つ目の文書", "最初の文書"]);
-    await open("二つ目の文書");
-    strictEqual(await title.inputValue(), "二つ目の文書");
+    deepStrictEqual(await savedList(), ["二つ目の記事", "最初の記事"]);
+    await open("二つ目の記事");
+    strictEqual(await title.inputValue(), "二つ目の記事");
     strictEqual(await field.inputValue(), "second2");
-    await open("最初の文書");
+    await open("最初の記事");
     strictEqual(await field.inputValue(), `${firstText}!`);
     // 開き直した後に追加入力した文字は、前の入力がないため速度不明になる。それ以前の表示は保たれる。
     deepStrictEqual(await ranges(), [...firstRanges, { label: "直接入力・速度：不明：", color: looks.none, text: "!" }]);
 
-    // 同じ文書を別タブで開き、後から保存しても上書きしない。編集は属性ごと別の記事として保存できる。
+    // 同じ記事を別タブで開き、後から保存しても上書きしない。編集は属性ごと別の記事として保存できる。
     const other = await context.newPage();
     await mount({ controlledClock: true }, other);
     const otherField = other.getByLabel("本文");
-    await other.getByRole("button", { name: "二つ目の文書", exact: true }).click();
+    await other.getByRole("button", { name: "二つ目の記事", exact: true }).click();
     await otherField.waitFor();
-    await page.getByRole("button", { name: "二つ目の文書", exact: true }).click();
-    await page.waitForFunction(() => document.querySelector("input[aria-label=タイトル]")?.value === "二つ目の文書");
+    await page.getByRole("button", { name: "二つ目の記事", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("input[aria-label=タイトル]")?.value === "二つ目の記事");
     await field.focus();
     await field.evaluate(el => el.setSelectionRange(el.value.length, el.value.length));
     await page.keyboard.type("A");
@@ -137,10 +136,10 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     // 結果はツールバーの2行目にも出る（画面の外の状態文だけにしない）。
     await other.locator("[data-save-notice]").getByText(/別の記事として保存しました。現在の元の記事の編集は未保存のままです/).waitFor();
     await mount({ controlledClock: true });
-    deepStrictEqual(await savedList(), ["二つ目の文書（コピー）", "二つ目の文書", "最初の文書"]);
-    await open("二つ目の文書");
+    deepStrictEqual(await savedList(), ["二つ目の記事（コピー）", "二つ目の記事", "最初の記事"]);
+    await open("二つ目の記事");
     strictEqual(await field.inputValue(), "second2A");
-    await open("二つ目の文書（コピー）");
+    await open("二つ目の記事（コピー）");
     strictEqual(await field.inputValue(), "先second2B");
     // 貼り付けた文字は貼り付け、開いた後に直接入力した文字は速度不明として、属性ごと保存されている。
     deepStrictEqual(await ranges(), [
@@ -151,7 +150,7 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
 
     // 保存に失敗した場合は成功と示さず、編集内容を保ったまま再試行できる。
     await page.getByRole("button", { name: "新規作成" }).click();
-    await title.fill("保存に失敗する文書");
+    await title.fill("保存に失敗する記事");
     await field.focus();
     await page.keyboard.type("fail");
     await page.evaluate(() => {
@@ -166,26 +165,26 @@ test("アプリで保存した文書を再読み込み後に開き、本文と�
     await page.getByText(failure, { exact: true }).waitFor();
     strictEqual(await page.getByText("保存しました。", { exact: true }).count(), 0);
     strictEqual(await field.inputValue(), "fail");
-    strictEqual(await page.getByRole("button", { name: "保存に失敗する文書", exact: true }).count(), 0);
+    strictEqual(await page.getByRole("button", { name: "保存に失敗する記事", exact: true }).count(), 0);
     await save();
     await page.getByText(failure, { exact: true }).waitFor({ state: "detached" });
     await saved();
-    await page.getByRole("button", { name: "保存に失敗する文書", exact: true }).waitFor();
+    await page.getByRole("button", { name: "保存に失敗する記事", exact: true }).waitFor();
 
     // 削除は対象を示して確認し、取り消せる。確定すると一覧から消え、再読み込み後も残らない。
     const remove = (name) => page.getByRole("button", { name: `「${name}」を削除`, exact: true }).click();
-    await remove("保存に失敗する文書");
-    await page.getByText("「保存に失敗する文書」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
+    await remove("保存に失敗する記事");
+    await page.getByText("「保存に失敗する記事」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
     await page.getByRole("button", { name: "キャンセル", exact: true }).click();
-    strictEqual(await page.getByRole("button", { name: "保存に失敗する文書", exact: true }).count(), 1);
+    strictEqual(await page.getByRole("button", { name: "保存に失敗する記事", exact: true }).count(), 1);
     strictEqual(await field.inputValue(), "fail");
-    await remove("保存に失敗する文書");
+    await remove("保存に失敗する記事");
     await page.getByRole("button", { name: "削除する", exact: true }).click();
-    await page.getByRole("button", { name: "保存に失敗する文書", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "保存に失敗する記事", exact: true }).waitFor({ state: "detached" });
     strictEqual(await field.count(), 0);
     await mount({ controlledClock: true });
     // 別の記事として保存したコピーは残る。
-    deepStrictEqual(await savedList(), ["二つ目の文書（コピー）", "二つ目の文書", "最初の文書"]);
+    deepStrictEqual(await savedList(), ["二つ目の記事（コピー）", "二つ目の記事", "最初の記事"]);
   } finally {
     await close();
   }

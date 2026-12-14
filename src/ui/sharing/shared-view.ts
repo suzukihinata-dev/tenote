@@ -1,5 +1,5 @@
 import { HttpSharing } from "../../infrastructure/http-sharing.ts";
-import { createReaderBody } from "../publications/article-view.ts";
+import { createArticleTitle, createReaderBody } from "../publications/article-view.ts";
 
 /** 共有ページの冒頭に示す説明。閲覧専用であることと、色が証明ではないことを最初に伝える。 */
 export const SHARED_NOTE = "共有された執筆の記録です。閲覧専用です。色は証明ではありません。";
@@ -31,22 +31,22 @@ export function mountSharedView(root: HTMLElement, service: HttpSharing, token: 
   panel.setAttribute("aria-label", "共有された記事");
   const status = dom.createElement("p");
   status.setAttribute("role", "status");
-  status.textContent = "共有文書を読み込み中…";
+  status.textContent = "共有された記事を読み込み中…";
   panel.append(status);
   main.append(header, panel);
   root.replaceChildren(main);
   void (async () => {
     try {
       const shared = await service.resolve(token);
-      if (!shared) { status.textContent = "共有文書が見つからないか、公開が停止されています。"; return; }
+      if (!shared) { status.textContent = "共有リンクが見つからないか、共有が停止されています。"; return; }
       const note = dom.createElement("p");
       note.className = "shared-note";
       note.textContent = SHARED_NOTE;
-      const heading = dom.createElement("h2");
-      heading.textContent = shared.title.trim() || "無題の文書";
+      const heading = createArticleTitle(dom, shared.title);
+      dom.title = `${heading.textContent} – tenote`;
       const reader = createReaderBody(dom);
       reader.render({ text: shared.text, spans: shared.spans });
       panel.replaceChildren(note, heading, reader.element);
-    } catch { status.textContent = "共有文書を読み込めませんでした。"; }
+    } catch { status.textContent = "共有された記事を読み込めませんでした。"; }
   })();
 }

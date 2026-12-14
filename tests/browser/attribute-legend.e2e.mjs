@@ -37,7 +37,7 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
     const limits = toggle.locator("[data-attribute-limits]");
     const legendLine = toggle.locator("[data-attribute-legend-line]");
 
-    // まだ入力していない文書でも、本文欄の右上の「詳しく」で表示の限界と凡例を読める。
+    // まだ入力していない記事でも、本文欄の右上の「詳しく」で表示の限界と凡例を読める。
     await mount("", []);
     strictEqual(await page.getByRole("switch", { name: "入力の色" }).getAttribute("aria-checked"), "true");
     strictEqual(await legendLine.isVisible(), true);
@@ -60,7 +60,7 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
     strictEqual(new Set(descriptions).size, labels.length);
     // 暫定案の境界値と、速度を測れない代表的な操作を説明で示す。
     const text = descriptions.join("\n");
-    for (const expected of ["200 ms 未満", "200 ms 以上 500 ms 未満", "500 ms 以上 5000 ms 未満", "文書の最初の文字", "5000 ms 以上あけて入力した文字",
+    for (const expected of ["200 ms 未満", "200 ms 以上 500 ms 未満", "500 ms 以上 5000 ms 未満", "記事の最初の文字", "5000 ms 以上あけて入力した文字",
       "貼り付け・日本語変換・削除・元に戻すなどの操作の直後", "貼り付けは速度を測らない", "入力元や速度を推測しない"]) {
       strictEqual(text.includes(expected), true, expected);
     }
@@ -69,7 +69,7 @@ test("色に頼らずに凡例と文字で区分を確認でき、表示の限�
     strictEqual(await page.locator("[data-attribute-ranges]").evaluate(list =>
       Boolean(list.compareDocumentPosition(document.querySelector("textarea")) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
 
-    // 十の区分すべてを含む文書で、凡例と範囲の表示が対応する。
+    // 十の区分すべてを含む記事で、凡例と範囲の表示が対応する。
     await mount("あいうえおかきくけこ", [
       { start: 0, end: 1, kind: "typed", speed: "fast" },
       { start: 1, end: 2, kind: "typed", speed: "medium" },

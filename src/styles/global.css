@@ -30,8 +30,36 @@ label input, label textarea, label select { font-weight: 400; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 [data-auth] form { display: grid; gap: .8rem; max-width: 26rem; }
 [data-auth] label { display: grid; gap: .25rem; }
-[data-auth] button[type="submit"], [data-create], [data-save] { border-color: #345f4b; background: #345f4b; color: white; font-weight: 700; }
-[data-auth] button[type="submit"]:hover:not(:disabled), [data-create]:hover:not(:disabled), [data-save]:hover:not(:disabled) { background: #244938; }
+/*
+ * ボタンの種類。見た目はクラスで明示する（属性セレクターで主ボタンの見た目を付けると、削除のボタンのような別の用途にも当たる）。
+ * 主（緑の塗り）、副（枠線。素の button と同じ）、危険（赤系の枠線と文字。白地に対して文字は 4.5:1、枠線は 3:1 以上）。
+ * ボタンの見た目にしたリンク（a）にも同じクラスを使える。
+ */
+.button--primary { border-color: #345f4b; background: #345f4b; color: #fff; font-weight: 700; }
+.button--primary:hover:not(:disabled) { background: #244938; border-color: #244938; }
+.button--secondary { border-color: #b9c9bc; background: #fffefa; color: #263832; }
+.button--danger { border-color: #9b2c2c; background: #fffefa; color: #9b2c2c; font-weight: 700; }
+.button--danger:hover:not(:disabled) { background: #fbeaea; border-color: #7f2222; color: #7f2222; }
+a.button--primary, a.button--secondary, a.button--danger { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid; border-radius: .55rem; text-decoration: none; }
+a.button--primary:hover { background: #244938; }
+a.button--secondary:hover { background: #edf3eb; border-color: #648574; }
+a.button--danger:hover { background: #fbeaea; }
+select { font: inherit; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #aabdb0; border-radius: .5rem; background: white; color: #263832; }
+select:focus-visible { outline: 3px solid #ba6945; outline-offset: 3px; }
+/* 外部リンクの色は tenote の配色に合わせる（訪問済みも同系色）。 */
+.account-panel a, .share-dialog a { color: #245d48; text-decoration: underline; }
+.account-panel a:visited, .share-dialog a:visited { color: #245d48; }
+.account-panel a:hover, .share-dialog a:hover { color: #1f4a37; }
+.account-section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #cbd8cc; }
+.account-section:empty { display: none; }
+.danger-zone { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #cbd8cc; }
+.danger-zone h3 { color: #9b2c2c; }
+.danger-zone h4 { margin: 0 0 .75rem; font-size: 1rem; }
+[data-account-user] { margin: 0 0 1rem; font-weight: 650; }
+.login-prompt { display: grid; gap: .75rem; margin: 0 0 1.25rem; padding: 1rem 1.25rem; border-left: .25rem solid #bd714f; border-radius: .25rem; background: #fffefa; }
+.login-prompt p { margin: 0; }
+.login-prompt__required { font-weight: 700; }
+.login-prompt__sample { padding: .6rem .8rem; border: 1px dashed #aabdb0; border-radius: .5rem; background: #fff; line-height: 1.9; }
 .storage-explanation { color: #53665c; font-size: .9rem; }
 /* 記事一覧。1つの記事を1行で示す（状態・タイトル・日時・共有・削除）。タイトルを縮め、日時とアイコンは縮めない。 */
 .document-list { margin: 0; }
@@ -60,13 +88,9 @@ label input, label textarea, label select { font-weight: 400; }
 .document-list [data-delete-id]:hover:not(:disabled) { background: #fbeaea; }
 .document-list__confirm { position: relative; z-index: 1; display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 0 0 .5rem; }
 .document-list__confirm p { flex: 1 1 15rem; margin: 0; }
-.danger-button { border-color: #9b2c2c; background: #9b2c2c; color: white; font-weight: 700; }
-.danger-button:hover:not(:disabled) { background: #7f2222; border-color: #7f2222; }
 .document-list__create { padding: .35rem .5rem .35rem .85rem; list-style: none; }
 [data-create] { display: inline-flex; align-items: center; gap: .4rem; }
 [data-create] .icon { width: 1.2rem; height: 1.2rem; }
-.primary-button { border-color: #345f4b; background: #345f4b; color: white; font-weight: 700; }
-.primary-button:hover:not(:disabled) { background: #244938; }
 .storage-info { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #cbd8cc; }
 .documents-panel[data-documents] { margin-top: 1.25rem; padding: 0; border: 0; background: transparent; }
 .workspace-editor { margin: 0; padding: 0; }
@@ -304,3 +328,46 @@ label input, label textarea, label select { font-weight: 400; }
 .icon-button[data-tip-dismissed]::after { opacity: 0; visibility: hidden; }
 /* 記事一覧の行のツールチップは、行の高さが小さく下の行に重なるので、アイコンの左側に出す。 */
 .document-list .icon-button::after { top: 50%; left: auto; right: calc(100% + .35rem); transform: translateY(-50%); }
+
+/* 共有のダイアログ。ネイティブの dialog（showModal）で開き、ラベル・選択欄・ボタンは縦に並べる。 */
+.share-dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.5rem; border: 1px solid #b9c9bc; border-radius: 1rem; background: #fffefa; color: #263832; box-shadow: 0 1rem 3rem rgb(38 56 50 / .3); }
+.confirm-dialog { width: min(30rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid #b9c9bc; border-radius: 1rem; background: #fffefa; color: #263832; box-shadow: 0 1rem 3rem rgb(38 56 50 / .3); }
+.confirm-dialog::backdrop { background: rgb(38 56 50 / .5); }
+.confirm-dialog h2 { margin: 0 0 .75rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+.confirm-dialog p { margin: 0; line-height: 1.7; }
+.confirm-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+.share-dialog::backdrop { background: rgb(38 56 50 / .5); }
+.share-dialog h2 { margin: 0 0 .75rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+.share-dialog h2:focus-visible { outline: none; }
+.share-dialog h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
+.share-field { display: grid; gap: .3rem; margin: 0 0 1rem; }
+.share-field select, .share-field textarea { width: 100%; }
+.share-field textarea { padding: .65rem .75rem; border: 1px solid #aabdb0; border-radius: .5rem; background: #fff; color: #263832; font-size: .85rem; overflow-wrap: anywhere; word-break: break-all; resize: none; }
+.share-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+.share-result { display: grid; justify-items: start; gap: .5rem; }
+.share-result .share-field { justify-self: stretch; margin-bottom: 0; }
+.share-result p { margin: 0; }
+.share-list { margin: 0; padding: 0; list-style: none; }
+.share-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid #e6ece4; }
+/*
+ * 見出しと閉じるボタンの行は、ダイアログの中をスクロールしても上に残す（下の内容が透けないよう背景を塗る）。
+ * sticky はスクロールする箱（dialog）の padding の内側で止まるので、top を padding の分だけ負にして上端で止める。
+ */
+.share-dialog__head { position: sticky; top: -1.5rem; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin: -1.5rem -1.5rem .75rem; padding: 1rem .75rem .5rem 1.5rem; border-bottom: 1px solid #e6ece4; background: #fffefa; }
+.share-dialog__head h2 { margin: .45rem 0 0; }
+
+/* 記事ページ。戻るリンク、大きなタイトル、その下の著者と日付、押せるタグ、本文の順に並べる。共有ページも同じタイトルを使う。 */
+.article-back { display: inline-flex; align-items: center; min-height: 2.75rem; margin: 0 0 .5rem; color: #245d48; font-weight: 650; text-decoration: none; }
+.article-back:hover { text-decoration: underline; }
+.article-head { display: flex; align-items: center; gap: .75rem; }
+.article-emoji { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: .6rem; font-size: 1.5rem; line-height: 1; user-select: none; }
+.article-title { margin: 0; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.article-title:focus-visible { outline: none; }
+.documents-panel > .article-title { margin-bottom: .75rem; }
+.article-byline { margin: .5rem 0 .75rem; color: #53665c; font-size: .9rem; }
+.article-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0 0 1.25rem; }
+.article-tags button { min-height: 2.75rem; padding: .2rem .7rem; border: 1px solid transparent; background: #e8eee6; font-size: .85rem; }
+.article-tags button[aria-pressed="true"] { background: #345f4b; border-color: #345f4b; color: #fff; font-weight: 700; }
+/* 選択中の印はフィードのタグと同じ。代替テキストを空にして、読み上げの名前に「✓」を入れない（状態は aria-pressed で伝える）。 */
+.article-tags button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }
+.article-tags button[aria-pressed="true"]:hover:not(:disabled) { background: #244938; border-color: #244938; }

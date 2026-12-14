@@ -32,13 +32,16 @@ export interface WorkspaceEditorTools {
 
 export interface DocumentWorkspaceOptions {
   mountEditor(root: HTMLElement, state: EditorState, onChange: (document: TenoteDocument) => void, tools: WorkspaceEditorTools): WorkspaceEditor;
-  confirmDiscard(): boolean;
+  /** 未保存の変更を破棄してよいか利用者に尋ねる（アプリ内の確認ダイアログを開くため Promise を返す）。 */
+  confirmDiscard(): boolean | Promise<boolean>;
   createId(): string;
   now(): string;
   /** 一覧の見出しの段階。組み込む画面の見出し構造に合わせる。既定は h2。 */
   headingLevel?: "h2" | "h3";
   recoveryAvailable?: boolean;
-  onShare?(document: TenoteDocument): void;
+  onShare?(document: TenoteDocument, opener: HTMLElement): void;
+  /** 編集画面を開いている間の記事のタイトル（編集していなければ null）。ブラウザーのタブの題名に使う。 */
+  onEditingChange?(title: string | null): void;
   /** 一覧と編集画面を分ける。 */
   focusMode?: boolean;
   loadPublishedIds?(): Promise<string[]>;
@@ -63,6 +66,7 @@ export class DocumentWorkspace {
   /** 「別の記事として保存」の結果。ツールバーの2行目にも出し、画面の外の状態文だけにしない。 */
   private copyResult = "";
   private deleting = false;
+  private confirming = false;
   private editVersion = 0;
   private editorGeneration = 0;
   private listRevision = 0;
@@ -125,7 +129,7 @@ export class DocumentWorkspace {
         } catch { if (!this.disposed && revision === this.listRevision) this.list.setPublishedIds(null, true); }
       }
     } else {
-      this.status.textContent = "文書一覧を読み込めませんでした。";
+      this.status.textContent = "記事一覧を読み込めませんでした。";
       this.retryList.hidden = false;
     }
   }
@@ -148,8 +152,8 @@ export class DocumentWorkspace {
   }
 
   /** 未保存内容を確認して一覧へ戻る。 */
-  showList(): boolean {
-    if (this.editor && !this.canLeave()) return false;
+  async showList(): Promise<boolean> {
+    if (this.editor) { const leave = this.canLeave(); if (leave !== true && !await leave) return false; }
     this.closeEditor();
     this.session.clear();
     this.status.textContent = "";
@@ -168,36 +172,49 @@ export class DocumentWorkspace {
     this.editorArea.replaceChildren();
     this.editorArea.hidden = true;
     this.listRoot.hidden = false;
+    this.options.onEditingChange?.(null);
     if (this.saveShortcut !== null) {
       this.editorArea.removeEventListener("keydown", this.saveShortcut);
       this.saveShortcut = null;
     }
   }
 
-  private canLeave(): boolean {
-    return !this.saving && !this.deleting && (!this.session.snapshot().isDirty || this.options.confirmDiscard());
+  /**
+   * 今の編集を手放してよいか。未保存の変更がないときは同期で答え（待たずに次の操作へ進める）、
+   * あるときだけアプリ内の確認ダイアログの結果を待つ。
+   */
+  private canLeave(): boolean | Promise<boolean> {
+    if (this.saving || this.deleting || this.confirming) return false;
+    if (!this.session.snapshot().isDirty) return true;
+    // 確認ダイアログの表示中に別の操作が重ねて確認を開かないようにする。
+    this.confirming = true;
+    return Promise.resolve(this.options.confirmDiscard()).finally(() => { this.confirming = false; });
   }
 
   private async create(): Promise<void> {
-    if (this.loading || !this.canLeave()) return;
+    if (this.loading) return;
+    const leave = this.canLeave();
+    if (leave !== true && !await leave) return;
     const document: TenoteDocument = { id: this.options.createId(), title: "", text: "", spans: [], updatedAt: this.options.now() };
     this.session.setDocument(document, true);
     this.showEditor();
   }
 
   private async open(id: string): Promise<void> {
-    if (this.loading || !this.canLeave()) return;
+    if (this.loading) return;
+    const leave = this.canLeave();
+    if (leave !== true && !await leave) return;
     const version = this.editVersion;
     this.loading = true;
     const result = await this.call(() => this.repository.get(id));
     this.loading = false;
     if (this.disposed) return;
     if (version !== this.editVersion || this.saving) {
-      this.status.textContent = "読み込み中に変更されたため、文書を切り替えませんでした。";
+      this.status.textContent = "読み込み中に変更されたため、記事を切り替えませんでした。";
       return;
     }
     if (!result.ok) {
-      this.status.textContent = "文書を開けませんでした。もう一度お試しください。";
+      this.status.textContent = "記事を開けませんでした。もう一度お試しください。";
       return;
     }
     this.session.setDocument(result.value);
@@ -206,8 +223,10 @@ export class DocumentWorkspace {
 
   private async delete(expected: TenoteDocument): Promise<CheckedDeleteResult> {
     const id = expected.id;
-    if (this.loading || this.saving || this.deleting || (this.session.snapshot().document?.id === id && !this.canLeave())) {
-      return { ok: false, error: "unavailable" };
+    if (this.loading || this.saving || this.deleting) return { ok: false, error: "unavailable" };
+    if (this.session.snapshot().document?.id === id) {
+      const leave = this.canLeave();
+      if (leave !== true && !await leave) return { ok: false, error: "unavailable" };
     }
     const version = this.editVersion;
     this.deleting = true;
@@ -222,11 +241,11 @@ export class DocumentWorkspace {
       if (version !== this.editVersion) {
         this.session.markDeleted(id);
         this.saveConflict = false;
-        this.status.textContent = "保存されていた文書を削除しました。削除中の編集は未保存です。";
+        this.status.textContent = "保存されていた記事を削除しました。削除中の編集は未保存です。";
       } else {
         this.closeEditor();
         this.session.clear();
-        this.status.textContent = "文書を削除しました。";
+        this.status.textContent = "記事を削除しました。";
       }
     }
     this.updateEditorState();
@@ -254,7 +273,7 @@ export class DocumentWorkspace {
       back.append(createIcon(dom, "arrowLeft"));
       const backLabel = dom.createElement("span"); backLabel.className = "workspace-back__label"; backLabel.setAttribute("aria-hidden", "true"); backLabel.textContent = "記事一覧";
       back.append(backLabel);
-      back.addEventListener("click", () => { this.showList(); });
+      back.addEventListener("click", () => { void this.showList(); });
       bar.append(back);
     }
     const actions = dom.createElement("div");
@@ -266,6 +285,7 @@ export class DocumentWorkspace {
     const save = dom.createElement("button");
     save.type = "button";
     save.dataset.save = "";
+    save.className = "button--primary";
     save.textContent = "保存";
     save.title = "保存 (⌘S / Ctrl+S)";
     save.setAttribute("aria-keyshortcuts", "Meta+S Control+S");
@@ -281,6 +301,7 @@ export class DocumentWorkspace {
     const saveCopy = dom.createElement("button");
     saveCopy.type = "button";
     saveCopy.dataset.saveCopy = "";
+    saveCopy.className = "button--secondary";
     saveCopy.textContent = "別の記事として保存";
     saveCopy.hidden = true;
     saveCopy.addEventListener("click", () => { void this.saveCopy(); });
@@ -312,6 +333,7 @@ export class DocumentWorkspace {
   private updateEditorState(): void {
     const state = this.session.snapshot();
     this.editor?.update(state);
+    if (this.editor) this.options.onEditingChange?.(state.document?.title ?? "");
     const status = this.editorArea.querySelector<HTMLElement>("[data-save-status]");
     if (!status) return;
     const save = this.editorArea.querySelector<HTMLButtonElement>("[data-save]");

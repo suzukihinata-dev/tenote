@@ -58,7 +58,7 @@ export const attributeCategories: readonly AttributeCategoryDefinition[] = [
   { category: "typed-medium", label: "直接入力・速度：普通", tone: "medium", description: `${direct} ${fastUpper} ms 以上 ${mediumUpper} ms 未満` },
   { category: "typed-slow", label: "直接入力・速度：遅い", tone: "slow", description: `${direct} ${mediumUpper} ms 以上 ${pause} ms 未満` },
   { category: "typed-unknown", label: "直接入力・速度：不明", tone: "none",
-    description: `直接入力した文字で速度を測れなかったもの。文書の最初の文字、${pause} ms 以上あけて入力した文字、貼り付け・日本語変換・削除・元に戻すなどの操作の直後の文字` },
+    description: `直接入力した文字で速度を測れなかったもの。記事の最初の文字、${pause} ms 以上あけて入力した文字、貼り付け・日本語変換・削除・元に戻すなどの操作の直後の文字` },
   { category: "ime-fast", label: "日本語変換・速度：速い", tone: "fast", description: `${ime}が ${fastUpper} ms 未満` },
   { category: "ime-medium", label: "日本語変換・速度：普通", tone: "medium", description: `${ime}が ${fastUpper} ms 以上 ${mediumUpper} ms 未満` },
   { category: "ime-slow", label: "日本語変換・速度：遅い", tone: "slow", description: `${ime}が ${mediumUpper} ms 以上 ${pause} ms 未満` },

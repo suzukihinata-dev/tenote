@@ -8,10 +8,11 @@ export function mountProfile(root: HTMLElement, service: HttpPublications) {
   const notice = doc.createElement("p"); notice.textContent = "表示名と自己紹介は公開プロフィールとして扱います。";
   const form = doc.createElement("form");
   const nameLabel = doc.createElement("label"); nameLabel.textContent = "表示名";
-  const name = doc.createElement("input"); name.maxLength = 100; name.setAttribute("autocomplete", "nickname"); nameLabel.append(name);
+  const name = doc.createElement("input"); // 検証の上限（50文字）と同じにする。
+  name.maxLength = 50; name.setAttribute("autocomplete", "nickname"); nameLabel.append(name);
   const bioLabel = doc.createElement("label"); bioLabel.textContent = "自己紹介";
   const bio = doc.createElement("textarea"); bio.rows = 4; bioLabel.append(bio);
-  const submit = doc.createElement("button"); submit.type = "submit"; submit.textContent = "プロフィールを保存";
+  const submit = doc.createElement("button"); submit.type = "submit"; submit.className = "button--primary"; submit.textContent = "プロフィールを保存";
   const status = doc.createElement("p"); status.setAttribute("role", "status");
   form.append(nameLabel, bioLabel, submit); section.append(heading, notice, form, status); root.replaceChildren(section);
   let alive = true; let busy = true;
@@ -19,7 +20,7 @@ export function mountProfile(root: HTMLElement, service: HttpPublications) {
   const load = () => {
     pending(true); status.textContent = "プロフィールを読み込んでいます…";
     void service.profile().then(profile => { if (!alive) return; if (!validPublicProfile(profile)) throw new Error("invalid"); name.value = profile.displayName; bio.value = profile.bio; status.textContent = ""; pending(false); })
-      .catch(() => { if (!alive) return; const retry = doc.createElement("button"); retry.type = "button"; retry.textContent = "再試行"; retry.addEventListener("click", load); status.replaceChildren(doc.createTextNode("プロフィールを読み込めませんでした。 "), retry); });
+      .catch(() => { if (!alive) return; const retry = doc.createElement("button"); retry.type = "button"; retry.className = "button--secondary"; retry.textContent = "再試行"; retry.addEventListener("click", load); status.replaceChildren(doc.createTextNode("プロフィールを読み込めませんでした。 "), retry); });
   };
   load();
   form.addEventListener("submit", event => {

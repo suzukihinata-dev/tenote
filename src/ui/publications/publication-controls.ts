@@ -1,3 +1,4 @@
+import { confirmDialog } from "../confirm-dialog.ts";
 import type { EditorState } from "../../contracts/editor.ts";
 import { normalizeTags, validPublicProfile } from "../../core/publication-validation.ts";
 import { HttpPublications } from "../../infrastructure/http-publications.ts";
@@ -35,10 +36,10 @@ export function mountPublicationControls(
   const nameNotice = doc.createElement("div"); nameNotice.className = "publication-name-notice"; nameNotice.dataset.displayNameNotice = ""; nameNotice.hidden = true;
   const nameText = doc.createElement("p"); nameText.textContent = "表示名が未設定です。記事には『tenoteユーザー』と表示されます。";
   const profileLink = doc.createElement("a"); profileLink.href = "#account"; profileLink.textContent = "プロフィール設定を開く";
-  const proceed = doc.createElement("button"); proceed.type = "button"; proceed.textContent = "このまま公開する";
+  const proceed = doc.createElement("button"); proceed.type = "button"; proceed.className = "button--secondary"; proceed.textContent = "このまま公開する";
   nameNotice.append(nameText, profileLink, proceed);
-  const publish = doc.createElement("button"); publish.type = "button"; publish.textContent = "記事を公開"; publish.className = "primary-button";
-  const unpublish = doc.createElement("button"); unpublish.type = "button"; unpublish.textContent = "公開を取り消す"; unpublish.hidden = true;
+  const publish = doc.createElement("button"); publish.type = "button"; publish.textContent = "記事を公開"; publish.className = "button--primary";
+  const unpublish = doc.createElement("button"); unpublish.type = "button"; unpublish.className = "button--danger"; unpublish.textContent = "公開を取り消す"; unpublish.hidden = true;
   const status = doc.createElement("p"); status.setAttribute("role", "status");
   const actions = doc.createElement("div"); actions.className = "toolbar-panel__actions"; actions.append(publish, unpublish);
   panel.append(head, guide, label, nameNotice, actions, status);
@@ -85,7 +86,10 @@ export function mountPublicationControls(
       if (unset) { nameNotice.hidden = false; proceed.focus(); return; }
     }
     nameNotice.hidden = true;
-    if (!doc.defaultView?.confirm(published ? "公開記事のタグを更新しますか？" : "保存済みの記事を公開します。誰でも閲覧できるようになります。公開しますか？")) return;
+    const confirmed = await confirmDialog(doc, published
+      ? { title: "公開記事のタグを更新しますか？", confirmLabel: "タグを更新" }
+      : { title: "記事を公開しますか？", message: "保存済みの記事を公開します。誰でも閲覧できるようになります。", confirmLabel: "公開する" });
+    if (!confirmed || !alive) return;
     busy = true; update(state);
     try { await service.publish(id, state.document.storageVersion, normalized); if (!alive) return; published = true; unpublish.hidden = false; publish.textContent = "タグを更新"; tags.value = normalized.join(", "); status.textContent = "公開しました。"; hooks.onPublishedChange?.(true); onChanged(); }
     catch (error) { if (alive) status.textContent = error instanceof Error ? error.message : "公開できませんでした。"; }
@@ -95,7 +99,8 @@ export function mountPublicationControls(
   publish.addEventListener("click", () => { void run(false); });
   proceed.addEventListener("click", () => { void run(true); });
   unpublish.addEventListener("click", () => { void (async () => {
-    if (busy || !published || !canOperate() || !doc.defaultView?.confirm("この記事の公開を取り消しますか？")) return;
+    if (busy || !published || !canOperate()) return;
+    if (!await confirmDialog(doc, { title: "この記事の公開を取り消しますか？", message: "フィードから記事が見えなくなります。", confirmLabel: "公開を取り消す", danger: true }) || !alive) return;
     busy = true; update(state);
     try { await service.unpublish(id); if (!alive) return; published = false; unpublish.hidden = true; publish.textContent = "記事を公開"; status.textContent = "公開を取り消しました。"; hooks.onPublishedChange?.(false); onChanged(); }
     catch { if (alive) status.textContent = "公開を取り消せませんでした。"; }

@@ -10,7 +10,7 @@ import { loadAppStyles, looks, readColorLayer } from "./attribute-helpers.mjs";
 
 const executablePath = [process.env.TENOTE_CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].filter(Boolean).find(existsSync);
 
-test("変換途中は文書を変更せず、確定と取消しで本文・属性を保つ", { timeout: 30000 }, async (t) => {
+test("変換途中は記事を変更せず、確定と取消しで本文・属性を保つ", { timeout: 30000 }, async (t) => {
   if (!executablePath) throw new Error("Chrome が見つかりません");
   const cacheDir = await mkdtemp(join(tmpdir(), "tenote-ime-test-"));
   const server = await createServer({ configFile: false, cacheDir, server: { host: "127.0.0.1", port: 0 } });
