@@ -101,6 +101,8 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
         if (signup) await auth.signUp(displayName, address, secret);
         else await auth.signIn(address, secret);
         user = await auth.currentUser();
+        // 作成できたら、次にログアウトしたときに作成のフォームのまま出さないよう、ログインのフォームへ戻しておく。
+        if (signup) { creating = false; name.value = ""; }
         status.textContent = user ? "ログインしました。" : "メールの確認が必要な場合は、届いた案内を確認してからログインしてください。";
       } catch {
         status.textContent = signup ? "アカウントを作成できませんでした。入力内容を確認して再試行してください。" : "ログインできませんでした。入力内容を確認して再試行してください。";
@@ -129,6 +131,9 @@ export function mountAuthView(root: HTMLElement, auth: AuthService, options: {
         await auth.signOut();
         user = null;
         signedOut = true;
+        // ログアウトの後はログインのフォームを出す（作成のフォームのまま残さない）。
+        creating = false;
+        name.value = "";
         status.textContent = "ログアウトしました。";
       } catch { status.textContent = "ログアウトできませんでした。もう一度お試しください。"; }
       finally { busy = false; render(); }

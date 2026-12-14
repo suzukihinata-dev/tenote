@@ -21,7 +21,7 @@ import { articleEmoji } from "./publications/article-emoji.ts";
 import { createIcon, type IconName } from "./icons.ts";
 import { createToolbarPopup } from "./editor/toolbar-popup.ts";
 import { confirmDialog, dismissConfirmDialogs } from "./confirm-dialog.ts";
-import { API_STORAGE_EXPLANATION, BROWSER_STORAGE_EXPLANATION } from "./storage-explanation.ts";
+import { API_STORAGE_EXPLANATION, BROWSER_STORAGE_EXPLANATION, LOCAL_STORAGE_EXPLANATION } from "./storage-explanation.ts";
 
 /** 「…」のメニューの ID。同じ画面に複数の編集画面があっても重ならないようにする。 */
 let moreCount = 0;
@@ -328,7 +328,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       if (!typing) title.focus();
     } catch (error) {
       if (revision !== articleRevision) return;
-      if (error instanceof Error && error.message === "見つかりません") { articleRoot.textContent = "記事が見つからないか、公開が停止されています。"; articleTitle = "記事が見つかりません"; updateTitle(); }
+      if (error instanceof Error && error.message === "見つかりません") showArticleNotFound();
       else {
         const message = dom.createElement("p"); message.textContent = "記事を読み込めませんでした。";
         const retry = dom.createElement("button"); retry.type = "button"; retry.textContent = "再試行"; retry.addEventListener("click", () => { void openArticle(id); });
@@ -337,6 +337,11 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     }
   }
   let routed = false;
+  function showArticleNotFound(): void {
+    articleRevision++;
+    articleRoot.textContent = "記事が見つからないか、公開が停止されています。";
+    articleTitle = "記事が見つかりません"; updateTitle();
+  }
   function navigate(view: View, id?: string, push = true): void {
     const previous = currentView;
     showView(view);
@@ -348,6 +353,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       if (win.location.hash !== hash) win.history.pushState(null, "", hash);
     }
     if (currentView === "article" && id) void openArticle(id);
+    // ID のない #article= では、直前の記事を残さず「見つかりません」を出す。
+    else if (currentView === "article") showArticleNotFound();
     if (currentView === "feed") feed.reload();
     if (currentView === "recovery") recoveryView?.reload();
   }
@@ -364,6 +371,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // 共有のダイアログも閉じる（記事一覧の画面を離れた後のフィードなどの上に残さない）。
     shareDialog?.close(); shareDialog = null;
     const value = win?.location.hash ?? "";
+    // 共有ページは別の組み立て（起動時に #share= を見て決める）なので、hash だけで共有リンクへ移ったら開き直す。
+    if (options.httpTransport && value.startsWith("#share=") && win) { win.location.reload(); return; }
     if (value.startsWith("#article=")) { try { navigate("article", decodeURIComponent(value.slice(9)), false); } catch { navigate("feed", undefined, false); } }
     // 取り除いた「入力の特徴」の URL は、編集中ならその編集画面、そうでなければフィードへ履歴を増やさずに転送する。
     else if (value === "#attributes") {
@@ -537,6 +546,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     // IndexedDB はアカウント境界を持たないため、同じブラウザープロファイルを使う人は文書を閲覧できる。
     statusTitle.textContent = "保存方法";
     localMode = true;
+    // ログインのない版なので、ログインやログアウトに触れない説明にする。
+    storageText.textContent = options.storageExplanation ?? LOCAL_STORAGE_EXPLANATION;
     area.textContent = "ログインせず、この端末のブラウザー内に保存して利用しています。ブラウザーデータを消すと記事も失われます。同じブラウザーを使える人は保存した記事を閲覧できます。";
     signedIn = true;
     if (pendingWrite) { pendingWrite = false; showView("documents"); } else showView(currentView);
