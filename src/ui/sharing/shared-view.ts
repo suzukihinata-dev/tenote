@@ -14,8 +14,10 @@ export function mountSharedView(root: HTMLElement, service: HttpSharing, token: 
   const view = root.ownerDocument.defaultView;
   view?.addEventListener("hashchange", () => { if (!view.location.hash.startsWith("#share=")) view.location.reload(); });
   const dom = root.ownerDocument;
+  // ヘッダーは main の外に置き、banner のランドマークにする（本体と同じ構造）。
+  const shell = dom.createElement("div");
+  shell.className = "shell";
   const main = dom.createElement("main");
-  main.className = "shell";
   const header = dom.createElement("header");
   header.className = "app-header";
   const top = dom.createElement("div");
@@ -36,8 +38,9 @@ export function mountSharedView(root: HTMLElement, service: HttpSharing, token: 
   status.setAttribute("role", "status");
   status.textContent = "共有された記事を読み込み中…";
   panel.append(status);
-  main.append(header, panel);
-  root.replaceChildren(main);
+  main.append(panel);
+  shell.append(header, main);
+  root.replaceChildren(shell);
   void (async () => {
     try {
       const shared = await service.resolve(token);

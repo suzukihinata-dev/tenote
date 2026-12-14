@@ -64,11 +64,11 @@ test("公開記事ページ：本文の右上の切り替えで、同じ本文�
     await app.open(`article=${SAMPLE.walk}`);
     const article = page.locator("[data-article]");
     const body = article.locator(".reader-body__content");
-    await body.locator(".markdown-body h2").first().waitFor();
+    await body.locator(".markdown-body h3").first().waitFor();
     const colors = article.getByRole("switch", { name: "入力の色" });
     const legend = article.locator("[data-attribute-legend-line]");
     // 見出し「朝の散歩」は日本語変換・速い、引用は貼り付け、リストの「小さな公園」は日本語変換・遅い。
-    const heading = body.locator(".markdown-body h2 [data-attr-label]");
+    const heading = body.locator(".markdown-body h3 [data-attr-label]");
     const quote = body.locator(".markdown-body blockquote [data-attr-label]");
     const slowItem = body.locator(".markdown-body li").nth(2).locator("[data-attr-label]");
 
@@ -130,7 +130,7 @@ test("公開記事ページ：本文の右上の切り替えで、同じ本文�
 
     // 選んだ状態は再読み込みしても保つ。単色に戻すと title を外す。
     await page.reload();
-    await body.locator(".markdown-body h2").first().waitFor();
+    await body.locator(".markdown-body h3").first().waitFor();
     strictEqual(await colors.getAttribute("aria-checked"), "true");
     strictEqual(await lookOf(heading), looks.fast);
     strictEqual(await page.evaluate(() => localStorage.getItem("tenote.attributeColors.reader")), "on");
@@ -154,7 +154,7 @@ test("切り替えはキーボードで操作でき、状態を読み上げら�
   try {
     await app.open(`article=${SAMPLE.walk}`);
     const article = page.locator("[data-article]");
-    await article.locator(".markdown-body h2").first().waitFor();
+    await article.locator(".markdown-body h3").first().waitFor();
     const colors = article.getByRole("switch", { name: "入力の色" });
     strictEqual(await noHorizontalScroll(page), true);
     // Tab で切り替えへ移れる。フォーカスリングが見える。
@@ -185,7 +185,7 @@ test("切り替えはキーボードで操作でき、状態を読み上げら�
 
     // 共有ページも 320px で、単色・色付きのどちらでも横スクロールが出ない。
     await app.open(`share=${SAMPLE.shareToken}`);
-    await page.locator(".markdown-body h2").first().waitFor();
+    await page.locator(".markdown-body h3").first().waitFor();
     const sharedColors = page.getByRole("switch", { name: "入力の色" });
     strictEqual(await sharedColors.getAttribute("aria-checked"), "false");
     strictEqual(await noHorizontalScroll(page), true);
@@ -228,16 +228,18 @@ test("共有ページ：公開記事と同じ外枠・ロゴ・冒頭の説明�
   const { page } = app;
   try {
     await app.open(`share=${SAMPLE.shareToken}`);
-    const shell = page.locator("main.shell");
+    const shell = page.locator(".shell");
     const panel = shell.locator("section.documents-panel");
-    await panel.locator(".markdown-body h2").waitFor();
+    await panel.locator(".markdown-body h3").waitFor();
     // 外枠とロゴ。ロゴは共有リンクの値を除いた同じページ（本番では /）へのリンク。
     const logo = shell.locator(".app-header h1 a");
     strictEqual(await logo.textContent(), "tenote");
     strictEqual(await logo.getAttribute("href"), "/tests/browser/http-app.html?seed=sample");
     // 冒頭の説明、タイトル、Markdown の見出しとリスト。
     strictEqual(await panel.locator(":scope > p").first().textContent(), SHARED_NOTE);
-    strictEqual(await panel.getByRole("heading", { level: 2, name: "朝の散歩" }).count(), 2);
+    // タイトルは h2、本文の「# 朝の散歩」はその下の h3（同じ段階に並べない）。
+    strictEqual(await panel.getByRole("heading", { level: 2, name: "朝の散歩" }).count(), 1);
+    strictEqual(await panel.getByRole("heading", { level: 3, name: "朝の散歩" }).count(), 1);
     deepStrictEqual(await panel.locator(".markdown-body li").allTextContents(), ["川沿いの道", "パン屋の角", "小さな公園"]);
     ok(!(await panel.textContent()).includes("- 川沿いの道"));
     // 切り替え（初期は単色）で、同じ本文に色を付ける。
@@ -256,9 +258,9 @@ test("共有ページ：公開記事と同じ外枠・ロゴ・冒頭の説明�
 
     // 見つからない共有リンクでも、同じ外枠とロゴの中に知らせる。
     await app.open(`share=${"Z".repeat(43)}`);
-    const missing = page.locator("main.shell section.documents-panel [role=status]");
+    const missing = page.locator(".shell main section.documents-panel [role=status]");
     await missing.getByText("共有リンクが見つからないか、共有が停止されています。", { exact: true }).waitFor();
-    strictEqual(await page.locator("main.shell .app-header h1 a").textContent(), "tenote");
+    strictEqual(await page.locator(".shell > .app-header h1 a").textContent(), "tenote");
     strictEqual(await page.getByRole("switch").count(), 0);
   } finally { await app.close(); }
 });
@@ -328,7 +330,7 @@ test("エディターとプレビュー：エディターは色付き、プレ�
     await page.getByRole("button", { name: "プレビュー", exact: true }).click();
     const preview = page.locator(".markdown-preview");
     const previewColors = preview.getByRole("switch", { name: "プレビューの入力の色", exact: true });
-    const previewHeading = preview.locator(".markdown-body h2 [data-attr-label]");
+    const previewHeading = preview.locator(".markdown-body h3 [data-attr-label]");
     await previewHeading.waitFor();
     strictEqual(await previewColors.getAttribute("aria-checked"), "false");
     strictEqual(await lookOf(previewHeading), looks.none);

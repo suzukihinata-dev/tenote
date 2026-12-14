@@ -49,7 +49,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     return;
   }
   root.innerHTML = `
-    <main class="shell">
+    <div class="shell">
       <header class="app-header" data-app-header>
         <div class="header-bar">
           <h1><a href="#feed">tenote</a></h1>
@@ -75,6 +75,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
         </div>
       </header>
       <p class="visually-hidden" role="status" data-app-announcer></p>
+      <main>
       <section data-view="feed" aria-label="フィード"><div data-feed></div></section>
       <section class="documents-panel" data-view="article" hidden aria-label="公開記事"><div data-article></div></section>
       <section class="account-panel" data-view="account" aria-labelledby="status-title">
@@ -97,7 +98,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
         <div data-workspace></div>
       </section>
       <section class="documents-panel" data-view="recovery" hidden aria-label="削除した記事"><div data-recovery></div></section>
-    </main>`;
+      </main>
+    </div>`;
   const area = root.querySelector<HTMLElement>("[data-auth]")!;
   const feedRoot = root.querySelector<HTMLElement>("[data-feed]")!;
   const articleRoot = root.querySelector<HTMLElement>("[data-article]")!;

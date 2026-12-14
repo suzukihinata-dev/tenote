@@ -28,7 +28,9 @@ const structure = (root: Element): string[] =>
 test("見出し、リンク、リストを作り、生 HTML と危険な URL を実行しない", async () => {
   await withWindow(doc => {
     const node = renderMarkdown(doc, '# 見出し\n\n[安全](https://example.com) [危険](javascript:alert(1))\n\n- 一つ\n- 二つ\n\n<script>alert(1)</script>');
-    strictEqual(node.querySelector("h2")?.textContent, "見出し");
+    // 記事のタイトル（h2）の下なので、# の見出しは h3 になる。
+    strictEqual(node.querySelector("h3")?.textContent, "見出し");
+    strictEqual(node.querySelector("h2"), null);
     strictEqual(node.querySelector("a")?.getAttribute("href"), "https://example.com/");
     strictEqual(node.querySelectorAll("a").length, 1);
     strictEqual(node.querySelectorAll("li").length, 2);
@@ -77,7 +79,7 @@ test("入力属性を渡すと、Markdown の描画を保ったまま、表示�
     // Markdown の構造は spans を渡さないときと同じ。
     deepStrictEqual(structure(node), structure(renderMarkdown(doc, text)));
     strictEqual(node.textContent, renderMarkdown(doc, text).textContent);
-    deepStrictEqual(ranges(node.querySelector("h2")!), [["見出し", fast, "attr attr--fast"]]);
+    deepStrictEqual(ranges(node.querySelector("h3")!), [["見出し", fast, "attr attr--fast"]]);
     deepStrictEqual(Array.from(node.querySelectorAll("li")).map(item => ranges(item)), [
       [["一つ目", medium, "attr attr--medium"]],
       [["二つ目", slow, "attr attr--slow"]],

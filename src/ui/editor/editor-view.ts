@@ -68,6 +68,7 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   // 本文欄をブロックにして、下に行の余白を作らない。余白があると色の層（枠いっぱいに重ねる）が本文欄より高くなり、
   // 長い本文を最後までスクロールしたときに色の層だけ手前で止まり、色の文字とカーソルがずれる。
   textarea.style.display = "block";
+  textarea.style.padding = "var(--editor-padding, 2px)";
   textarea.style.width = "100%";
   textarea.style.boxSizing = "border-box";
   textarea.style.font = "inherit";
@@ -86,7 +87,8 @@ export function createEditorView(initialProps: EditorViewProps, options: EditorV
   colorLayer.style.whiteSpace = "pre-wrap";
   colorLayer.style.overflowWrap = "break-word";
   colorLayer.style.font = "inherit";
-  colorLayer.style.padding = "2px";
+  // 本文欄と同じ内側の余白（アプリでは CSS の --editor-padding。指定がなければ textarea の既定の 2px）。
+  colorLayer.style.padding = "var(--editor-padding, 2px)";
   colorLayer.style.lineHeight = "normal";
   colorLayer.style.tabSize = "8";
   // 色を付けない文字（速度や入力元を測れなかった文字）と貼り付けの文字は、本文の色で描く。

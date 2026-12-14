@@ -1,5 +1,8 @@
 # 完了済みタスク
 
+- [x] R1-069 入力欄の枠・見出し・ランドマーク・余白のアクセシビリティを直す @suzukihinata-dev ([#154](https://github.com/suzukihinata-dev/tenote/issues/154))
+  - マージ後の点検で見つかった、デザイン修正より前からの欠点を直した。入力欄・選択欄・テキストエリアの枠を `#aabdb0`（約 1.8:1）から `#768c7f`（白に 3.6:1、背景に 3.2:1）にした。本文の Markdown の見出しをタイトル（h2）の下の h3 から始め、見た目の大きさは保った。ヘッダーを `main` の外に出して banner のランドマークにした（共有ページも同じ）。本文欄に内側の余白（`--editor-padding`）を付け、色の重ね表示も同じ余白にして文字の位置をそろえた。直す前に落ち、直した後に通るブラウザー試験（`tests/browser/visual-a11y-production.e2e.mjs`）を加えた。OS の実際の日本語入力（`npm run verify:ime`）での変換中の文字の位置は未確認。
+
 - [x] R1-068 URL の変化と版ごとの表示の欠点を直す @suzukihinata-dev ([#153](https://github.com/suzukihinata-dev/tenote/issues/153))
   - マージ後の点検で見つかった、デザイン修正より前からの欠点を直した。開いたまま hash だけで `#share=` へ移ったとき、共有ページから戻る・hash の変更で離れたときはページを開き直す。ID のない `#article=` で直前の記事を残さず「見つかりません」を出す。Neon Auth 版でアカウントを作ってログアウトしたとき、作成ではなくログインのフォームを出す。ログインのないローカル版の「保存方法」に、ログインやアカウントがある前提の文を出さない（`LOCAL_STORAGE_EXPLANATION`）。保存の説明の表記を「ブラウザー」にそろえた。直す前に落ち、直した後に通るブラウザー試験（`tests/browser/routing-modes.e2e.mjs`）を加えた。実際の Neon Auth サービスでの確認は未実施。
 

@@ -89,7 +89,8 @@ export function renderMarkdown(doc: Document, source: string, options: MarkdownR
       let element: HTMLElement | null = null;
       switch (token.type) {
         case "space": case "def": continue;
-        case "heading": element = doc.createElement(`h${Math.min(6, Math.max(2, token.depth + 1))}`); render(token.tokens ?? [], element); break;
+        // 記事のタイトルが h2 なので、本文の見出しは h3 から始める（# は h3、## は h4 …、h6 まで）。
+        case "heading": element = doc.createElement(`h${Math.min(6, token.depth + 2)}`); render(token.tokens ?? [], element); break;
         case "paragraph": element = doc.createElement("p"); render(token.tokens ?? [], element); break;
         case "blockquote": element = doc.createElement("blockquote"); render(token.tokens ?? [], element); break;
         case "list": {
