@@ -42,14 +42,14 @@ test("一覧、保存、再編集、削除を保存先と結び、未保存時�
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   const listed = (name: string): boolean => Array.from(root.querySelectorAll("button")).some((item) => item.textContent === name);
   await workspace.refresh();
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, title: "一つ目", text: "文", spans: [{ start: 0, end: 1, kind: "typed", speed: "fast" }] });
-  button("新しい文書").click();
+  button("新規作成").click();
   strictEqual(current!.id, "1");
   button("保存").click();
   // 保存の完了を示した後に一覧を読み直すので、一覧に並ぶまで待つ。
   await until(() => root.textContent?.includes("保存しました") === true && listed("一つ目"), "一つ目を保存して一覧に並べる");
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, title: "二つ目", text: "二" });
   button("保存").click();
   await until(() => listed("二つ目") && listed("一つ目"), "二つ目を保存して一覧に並べる");
@@ -98,7 +98,7 @@ test("読み込み中の編集を失わず、削除中の編集も未保存と�
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
-  button("新しい文書").click();
+  button("新規作成").click();
   button("文書").click();
   change!({ ...current!, text: "読込中の変更" });
   finishGet!({ ok: true, value: doc });
@@ -139,7 +139,7 @@ test("一覧取得に失敗したら再試行でき、未保存の文書があ�
   Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "一覧の読み込みを再試行")!.click();
   await delay();
   strictEqual(root.textContent?.includes("一覧を読み込めませんでした"), false);
-  Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新しい文書")!.click();
+  Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新規作成")!.click();
   strictEqual(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true })), false);
   workspace.destroy();
   strictEqual(window.dispatchEvent(new window.Event("beforeunload", { cancelable: true })), true);
@@ -225,7 +225,7 @@ test("削除中は保存を開始できず、削除中の編集は削除後に�
   await window.happyDOM.close();
 });
 
-test("古い編集画面から遅れて届いた変更で新しい文書を上書きしない", async () => {
+test("古い編集画面から遅れて届いた変更で新規作成を上書きしない", async () => {
   const window = new Window();
   const root = window.document.createElement("main");
   window.document.body.append(root);
@@ -241,7 +241,7 @@ test("古い編集画面から遅れて届いた変更で新しい文書を上�
     },
   });
   await workspace.refresh();
-  const create = () => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新しい文書")!.click();
+  const create = () => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === "新規作成")!.click();
   create();
   const previous = current!;
   create();
@@ -278,13 +278,13 @@ test("保存競合時に属性を含む編集を別文書として退避でき�
   await repo.save({ ...original, text: "別" });
   button("保存").click();
   await delay();
-  strictEqual(button("別の文書として保存").hidden, false);
-  button("別の文書として保存").click();
+  strictEqual(button("別の記事として保存").hidden, false);
+  button("別の記事として保存").click();
   await delay();
   const copy = await repo.get("copy-1");
   strictEqual(copy.ok && copy.value.text, "編集");
   strictEqual(copy.ok && copy.value.spans[0].kind, "pasted");
-  strictEqual(root.textContent?.includes("元文書の編集は未保存"), true);
+  strictEqual(root.textContent?.includes("元の記事の編集は未保存"), true);
   strictEqual(current!.id, original.id);
   strictEqual(current!.text, "編集");
   const savedOriginal = await repo.get(original.id);
@@ -315,7 +315,7 @@ test("編集画面が保存できなくなったら保存を禁じ、保存操�
   });
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, text: "編集" });
   // 編集画面が配置しなければ、保存操作は編集画面の前に置かれたままになる。
   strictEqual(editorRoot!.previousElementSibling, tools!.controls);
@@ -351,7 +351,7 @@ test("一覧は更新が新しい順に並べ、各文書に更新日時を示�
     mountEditor() { return { update() {}, destroy() {} }; },
   });
   await workspace.refresh();
-  deepStrictEqual(Array.from(root.querySelectorAll("ul button:not([data-delete-id])")).map((item) => item.textContent), ["新しい", "間", "古い"]);
+  deepStrictEqual(Array.from(root.querySelectorAll("ul .document-list__open")).map((item) => item.textContent), ["新しい", "間", "古い"]);
   deepStrictEqual(Array.from(root.querySelectorAll("time")).map((item) => item.getAttribute("datetime")), [
     "2026-01-03T00:00:00.000Z", "2026-01-02T00:00:00.000Z", "2026-01-01T00:00:00.000Z",
   ]);
@@ -378,7 +378,7 @@ test("ショートカットで保存し、未保存の変更がある間は閉�
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find((item) => item.textContent === name)!;
   await workspace.refresh();
   strictEqual(workspace.canClose(), true);
-  button("新しい文書").click();
+  button("新規作成").click();
   change!({ ...current!, text: "編集" });
   strictEqual(workspace.canClose(), false);
   // Ctrl+S と Cmd+S を保存に使い、既定の動作（ページの保存）は打ち消す。
@@ -422,17 +422,20 @@ test("記事一覧と編集を分け、公開状態と未保存内容を扱う",
   const button = (name: string) => Array.from(root.querySelectorAll("button")).find(item => item.textContent === name)!;
   await workspace.refresh();
   const rows = Array.from(root.querySelectorAll(".document-list__items li"));
-  strictEqual(rows.find(row => row.textContent?.includes("公開記事"))?.querySelector(".document-list__state")?.textContent, "公開中");
-  strictEqual(rows.find(row => row.textContent?.includes("下書き記事"))?.querySelector(".document-list__state")?.textContent, "下書き");
+  strictEqual(rows.find(row => row.textContent?.includes("公開記事"))?.querySelector(".document-list__state")?.getAttribute("aria-label"), "公開中");
+  strictEqual(rows.find(row => row.textContent?.includes("下書き記事"))?.querySelector(".document-list__state")?.getAttribute("aria-label"), "下書き");
+  const backButton = () => root.querySelector<HappyButton>('button[aria-label="記事一覧へ戻る"]')!;
   button("下書き記事").click(); await delay();
   strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), true);
   change!({ ...current!, text: "未保存の編集" });
-  button("← 記事一覧へ戻る").click();
+  backButton().click();
   strictEqual(current!.text, "未保存の編集");
-  allowDiscard = true; button("← 記事一覧へ戻る").click(); await delay();
+  allowDiscard = true; backButton().click(); await delay();
   strictEqual(current, null);
   strictEqual(root.querySelector(".document-list")!.parentElement!.hasAttribute("hidden"), false);
   statusFails = true; await workspace.refresh();
-  strictEqual(root.textContent?.includes("公開状態を確認できません"), true);
+  strictEqual(root.querySelector('[aria-label="公開状態を確認できません"]') !== null, true);
+  // 「新規作成」は一覧の最後の行。
+  strictEqual(root.querySelector(".document-list__items")!.lastElementChild!.querySelector("[data-create]") !== null, true);
   workspace.destroy(); await window.happyDOM.close();
 });

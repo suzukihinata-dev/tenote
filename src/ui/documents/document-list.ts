@@ -1,5 +1,7 @@
 import type { TenoteDocument } from "../../contracts/document.ts";
 import type { CheckedDeleteResult } from "../../core/checked-document-repository.ts";
+import { createExcerpt } from "../../core/excerpt.ts";
+import { createIcon, type IconName } from "../icons.ts";
 
 export interface DocumentListActions {
   onCreate(): void;
@@ -16,11 +18,30 @@ export interface DocumentListOptions {
   articleView?: boolean;
 }
 
-/** 端末の時計と設定で表示する。並び順の判定には使わない。 */
-function formatTimestamp(iso: string): string {
+function pad(value: number): string { return String(value).padStart(2, "0"); }
+
+/** 完全な日時（ツールチップ用）。端末の時計と設定で表示する。並び順の判定には使わない。 */
+export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
-  const pad = (value: number): string => String(value).padStart(2, "0");
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** 一覧の1行に収める短い日時。今日は時刻、今年は月/日、それ以外は年/月/日。 */
+export function formatShortTimestamp(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) return `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+}
+
+/** 無題の記事を見分けるための、本文の冒頭（記号を除いた平文）。 */
+function leadOf(document: TenoteDocument): string {
+  // 長い本文を全部解析しない。先頭だけを使い、切ったことは createExcerpt に伝える。
+  const head = document.text.slice(0, 600);
+  return createExcerpt(head, { limit: 30, truncatedSource: head.length < document.text.length });
 }
 
 /** 一覧の表示と削除確認。取得、未保存の確認、編集画面への遷移は呼び出し側が担う。 */
@@ -63,6 +84,39 @@ export class DocumentList {
     return button;
   }
 
+  /** 文字を持たないアイコンのボタン。名前は aria-label が担い、ツールチップは短い文字（data-tip）で出す。 */
+  private iconButton(icon: IconName, label: string, tip: string, click: () => void): HTMLButtonElement {
+    const button = this.root.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = "icon-button";
+    button.setAttribute("aria-label", label);
+    button.dataset.tip = tip;
+    button.disabled = this.pending;
+    button.append(createIcon(this.root.ownerDocument, icon));
+    button.addEventListener("click", click);
+    return button;
+  }
+
+  /** 公開状態のアイコン。読み上げ用の名前と、マウス用の title を持つ。 */
+  private stateMark(documentId: string): HTMLElement {
+    const doc = this.root.ownerDocument;
+    let icon: IconName;
+    let label: string;
+    if (this.publishedIds === null) {
+      icon = this.statusError ? "triangleAlert" : "circleDashed";
+      label = this.statusError ? "公開状態を確認できません" : "公開状態を確認中";
+    } else if (this.publishedIds.has(documentId)) { icon = "globe"; label = "公開中"; }
+    else { icon = "filePenLine"; label = "下書き"; }
+    const mark = doc.createElement("span");
+    mark.className = "document-list__state";
+    mark.dataset.state = this.publishedIds === null ? (this.statusError ? "error" : "checking") : this.publishedIds.has(documentId) ? "published" : "draft";
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", label);
+    mark.title = label;
+    mark.append(createIcon(doc, icon));
+    return mark;
+  }
+
   private async deleteDocument(document: TenoteDocument): Promise<void> {
     if (this.pending) return;
     this.pending = true;
@@ -78,90 +132,115 @@ export class DocumentList {
       this.confirmingId = null;
     } else {
       this.conflict = result.error === "conflict";
-      this.error = this.conflict ? "別の場所で文書が変更または削除されたため、削除しませんでした。一覧を再読み込みしてください。" : "削除できませんでした。もう一度お試しください。";
+      this.error = this.conflict ? "別の場所で記事が変更または削除されたため、削除しませんでした。一覧を再読み込みしてください。" : "削除できませんでした。もう一度お試しください。";
     }
     this.render();
     this.root.querySelector<HTMLButtonElement>(result.ok ? "[data-create]" : "[data-confirm-delete]")?.focus();
   }
 
+  /** 描き直しの前に、フォーカスのある操作を見分ける目印（属性名と値）を控える（描き直しで要素が置き換わるため）。 */
+  private focusKey(): [string, string] | null {
+    const active = this.root.ownerDocument.activeElement;
+    if (!active || !this.root.contains(active)) return null;
+    for (const name of ["data-create", "data-confirm-delete", "data-cancel-delete", "data-delete-id", "data-open-id"]) {
+      const value = active.getAttribute(name);
+      if (value !== null) return [name, value];
+    }
+    return null;
+  }
+
   private render(): void {
+    // 公開状態の取得などで一覧が描き直されても、キーボードの操作位置を失わない。
+    const focusKey = this.focusKey();
     const doc = this.root.ownerDocument;
     const section = doc.createElement("section");
     section.className = "document-list";
-    section.setAttribute("aria-label", "保存した文書");
+    section.setAttribute("aria-label", this.options.articleView ? "保存した記事" : "保存した文書");
     const heading = doc.createElement(this.options.headingLevel ?? "h2");
     heading.textContent = this.options.articleView ? "記事一覧" : "保存した文書";
     section.append(heading);
-    const create = this.button(this.options.articleView ? "新規作成" : "新しい文書", () => this.actions.onCreate());
-    create.dataset.create = "";
-    section.append(create);
     if (this.documents.length === 0) {
       const empty = doc.createElement("p");
-      empty.textContent = this.options.articleView ? "記事はまだありません。新規作成から書き始めましょう。" : "保存した文書はありません。";
+      empty.className = "document-list__empty";
+      empty.textContent = this.options.articleView ? "記事はまだありません。" : "保存した文書はありません。";
       section.append(empty);
-    } else {
-      const list = doc.createElement("ul");
-      list.className = "document-list__items";
-      for (const document of this.documents) {
-        const item = doc.createElement("li");
-        const name = document.title.trim() || "無題の文書";
-        const open = this.button(name, () => this.actions.onOpen(document.id));
-        open.className = "document-list__open";
-        item.append(open);
-        if (this.options.articleView) {
-          const badge = doc.createElement("span");
-          badge.className = "document-list__state";
-          badge.textContent = this.publishedIds === null ? (this.statusError ? "公開状態を確認できません" : "公開状態を確認中") : this.publishedIds.has(document.id) ? "公開中" : "下書き";
-          item.append(badge);
-        }
-        // 無題の文書を見分けられるよう、更新日時を添える。
-        const updated = doc.createElement("time");
-        updated.dateTime = document.updatedAt;
-        updated.textContent = formatTimestamp(document.updatedAt);
-        item.append(updated);
-        const excerpt = document.text.replace(/\s+/g, " ").trim();
-        if (excerpt) {
-          const preview = doc.createElement("p");
-          preview.className = "document-list__preview";
-          const characters = Array.from(excerpt);
-          preview.textContent = characters.slice(0, 90).join("") + (characters.length > 90 ? "…" : "");
-          item.append(preview);
-        }
-        if (this.actions.onShare) {
-          const share = this.button("共有", () => this.actions.onShare?.(structuredClone(document)));
-          share.setAttribute("aria-label", `「${name}」を共有`);
-          item.append(share);
-        }
-        if (this.confirmingId === document.id) {
-          const question = doc.createElement("p");
-          question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
-          item.append(question);
-          const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
-          confirm.dataset.confirmDelete = "";
-          item.append(confirm, this.button("キャンセル", () => {
-            this.confirmingId = null;
-            this.error = "";
-            this.conflict = false;
-            this.render();
-            Array.from(this.root.querySelectorAll<HTMLButtonElement>("button[data-delete-id]"))
-              .find((button) => button.dataset.deleteId === document.id)?.focus();
-          }));
-        } else {
-          const remove = this.button("削除", () => {
-            this.confirmingId = document.id;
-            this.error = "";
-            this.conflict = false;
-            this.render();
-            this.root.querySelector<HTMLButtonElement>("[data-confirm-delete]")?.focus();
-          });
-          remove.setAttribute("aria-label", `「${name}」を削除`);
-          remove.dataset.deleteId = document.id;
-          item.append(remove);
-        }
-        list.append(item);
-      }
-      section.append(list);
     }
+    const list = doc.createElement("ul");
+    list.className = "document-list__items";
+    for (const document of this.documents) {
+      const item = doc.createElement("li");
+      item.className = "document-list__row";
+      const title = document.title.trim();
+      // 無題の記事は、本文の冒頭を薄い色で示す。読み上げでは「無題の記事：冒頭」と分かるようにする。
+      const lead = title ? "" : leadOf(document);
+      const name = title || (lead ? `無題の記事：${lead}` : "無題の記事");
+      if (this.options.articleView) item.append(this.stateMark(document.id));
+      const open = doc.createElement("button");
+      open.type = "button";
+      open.className = "document-list__open";
+      open.disabled = this.pending;
+      if (title) open.textContent = title;
+      else if (lead) {
+        // 見た目は薄い色の冒頭だけ。読み上げでは「無題の記事：」を前に付ける（aria-label は見える文字を含む）。
+        const excerpt = doc.createElement("span");
+        excerpt.className = "document-list__lead";
+        excerpt.textContent = lead;
+        open.append(excerpt);
+        open.setAttribute("aria-label", name);
+      } else open.textContent = "無題の記事";
+      open.dataset.openId = document.id;
+      open.addEventListener("click", () => this.actions.onOpen(document.id));
+      item.append(open);
+      const updated = doc.createElement("time");
+      updated.dateTime = document.updatedAt;
+      updated.textContent = formatShortTimestamp(document.updatedAt);
+      updated.title = `${formatTimestamp(document.updatedAt)} 更新`;
+      item.append(updated);
+      if (this.actions.onShare) {
+        item.append(this.iconButton("share2", `「${name}」を共有`, "共有", () => this.actions.onShare?.(structuredClone(document))));
+      }
+      const remove = this.iconButton("trash2", `「${name}」を削除`, "削除", () => {
+        this.confirmingId = document.id;
+        this.error = "";
+        this.conflict = false;
+        this.render();
+        this.root.querySelector<HTMLButtonElement>("[data-confirm-delete]")?.focus();
+      });
+      remove.dataset.deleteId = document.id;
+      item.append(remove);
+      if (this.confirmingId === document.id) {
+        item.classList.add("document-list__row--confirming");
+        const confirmArea = doc.createElement("div");
+        confirmArea.className = "document-list__confirm";
+        const question = doc.createElement("p");
+        question.textContent = this.options.recoveryAvailable ? `「${name}」を削除しますか？ 削除後30日間は復元できます。` : `「${name}」を削除しますか？ 削除後は復元できません。`;
+        const confirm = this.button("削除する", () => { void this.deleteDocument(document); });
+        confirm.dataset.confirmDelete = "";
+        confirm.className = "danger-button";
+        const cancel = this.button("キャンセル", () => {
+          this.confirmingId = null;
+          this.error = "";
+          this.conflict = false;
+          this.render();
+          Array.from(this.root.querySelectorAll<HTMLButtonElement>("button[data-delete-id]"))
+            .find((button) => button.dataset.deleteId === document.id)?.focus();
+        });
+        cancel.dataset.cancelDelete = "";
+        confirmArea.append(question, confirm, cancel);
+        item.append(confirmArea);
+      }
+      list.append(item);
+    }
+    // 「新規作成」は一覧の最後の行にする（空のときは、空であることを伝える文言の下になる）。
+    const createItem = doc.createElement("li");
+    createItem.className = "document-list__create";
+    const create = this.button("", () => this.actions.onCreate());
+    create.dataset.create = "";
+    const plus = createIcon(doc, "plus");
+    create.append(plus, doc.createTextNode("新規作成"));
+    createItem.append(create);
+    list.append(createItem);
+    section.append(list);
     if (this.error) {
       const error = doc.createElement("p");
       error.setAttribute("role", "alert");
@@ -176,5 +255,6 @@ export class DocumentList {
       }));
     }
     this.root.replaceChildren(section);
+    if (focusKey) Array.from(this.root.querySelectorAll<HTMLElement>(`[${focusKey[0]}]`)).find((element) => element.getAttribute(focusKey[0]) === focusKey[1])?.focus();
   }
 }

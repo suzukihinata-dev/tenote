@@ -223,7 +223,7 @@ test("編集中の記事へ、フィードやアカウント設定から「記�
     strictEqual(await field.isVisible(), false);
     await write.click();
     strictEqual(await field.inputValue(), edited);
-    strictEqual(await page.getByLabel("タイトル").inputValue(), "朝の散歩");
+    strictEqual(await page.getByLabel("タイトル", { exact: true }).inputValue(), "朝の散歩");
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
     // アカウント設定からも。
     await account(page).click();

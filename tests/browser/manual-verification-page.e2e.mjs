@@ -33,7 +33,7 @@ test("手動確認ページが入力イベントと表示を記録し、保存�
     // 記録は空から始まり、読み込みを記す。
     deepStrictEqual((await entries()).map((entry) => entry.kind), ["load"]);
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     const field = page.getByLabel("本文");
     // 範囲ごとの表示は本文欄の「詳しく」から読むため、入力の前に開く（開いている間は入力のたびに一覧が更新される）。
     await page.locator('[data-attribute-toggle="editor"] [data-attribute-details-toggle]').click();

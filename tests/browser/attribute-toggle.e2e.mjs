@@ -325,7 +325,7 @@ test("エディターとプレビュー：エディターは色付き、プレ�
     deepStrictEqual(await page.evaluate(() => [localStorage.getItem("tenote.attributeColors.editor"), localStorage.getItem("tenote.attributeColors.reader")]), ["off", null]);
 
     // プレビューにも同じ切り替えがあり、初期は単色。押すと Markdown の描画のまま色が付く。
-    await page.getByRole("button", { name: "Markdown プレビュー" }).click();
+    await page.getByRole("button", { name: "プレビュー", exact: true }).click();
     const preview = page.locator(".markdown-preview");
     const previewColors = preview.getByRole("switch", { name: "プレビューの入力の色", exact: true });
     const previewHeading = preview.locator(".markdown-body h2 [data-attr-label]");
@@ -370,7 +370,7 @@ test("エディターとプレビュー：エディターは色付き、プレ�
     await field.waitFor();
     strictEqual(await colors.getAttribute("aria-checked"), "false");
     strictEqual((await editorState()).layer, "hidden");
-    await page.getByRole("button", { name: "Markdown プレビュー" }).click();
+    await page.getByRole("button", { name: "プレビュー", exact: true }).click();
     strictEqual(await previewColors.getAttribute("aria-checked"), "true");
     // 色付きに戻すと、色の層が再び見える。
     await colors.click();

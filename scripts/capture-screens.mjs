@@ -36,10 +36,22 @@ const scenes = {
   account: { hash: "account", user: "alice" },
   "account-menu": { hash: "feed", user: "alice", async run(page) { await clickIfVisible(page.locator("[data-account-menu-button]")); } },
   list: { hash: "documents", user: "alice" },
+  // 空の一覧（空の文言の下に「新規作成」）と、削除の確認中の行（確認中だけ2行になる）。
+  "list-empty": { hash: "documents", user: "alice", seed: "empty" },
+  "list-delete": { hash: "documents", user: "alice", async run(page) { await page.getByRole("button", { name: "「週末の計画」を削除" }).click(); } },
   editor: { hash: "documents", user: "alice", async run(page) { await openEditor(page, "朝の散歩"); } },
   preview: { hash: "documents", user: "alice", async run(page) {
     await openEditor(page, "朝の散歩");
-    await page.getByRole("button", { name: /プレビュー/ }).first().click();
+    await page.getByRole("button", { name: "プレビュー", exact: true }).first().click();
+  } },
+  // 公開設定のパネルと「…」のメニュー（どちらもツールバーのボタンから開く）。
+  "publish-panel": { hash: "documents", user: "alice", async run(page) {
+    await openEditor(page, "朝の散歩");
+    await page.getByRole("button", { name: "公開設定" }).click();
+  } },
+  "more-menu": { hash: "documents", user: "alice", async run(page) {
+    await openEditor(page, "朝の散歩");
+    await page.getByRole("button", { name: "その他" }).click();
   } },
   sharing: { hash: "documents", user: "alice", async run(page) { await page.getByRole("button", { name: "「朝の散歩」を共有" }).first().click(); } },
   // 復元画面は開いたらすぐ一覧を読み込むので、操作はいらない。
@@ -59,7 +71,7 @@ for (const viewport of viewports) {
       if (only.length && !only.includes(name)) continue;
       const page = await app.context.newPage();
       try {
-        await app.open(scene.hash, { user: scene.user ?? null }, page);
+        await app.open(scene.hash, { user: scene.user ?? null, ...(scene.seed ? { seed: scene.seed } : {}) }, page);
         await settle(page);
         if (scene.run) { await scene.run(page); await settle(page); }
         // 押した位置にポインターが残ると、ホバーのツールチップが写り込むので、撮る前に端へ外す。

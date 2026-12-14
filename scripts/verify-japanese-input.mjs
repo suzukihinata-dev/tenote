@@ -79,8 +79,8 @@ try {
   page = await context.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/tests/browser/manual-verification.html`);
   await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-  // 手動確認ページは focusMode を使わないので、作成ボタンは「新しい文書」になる（記事の画面では「新規作成」）。
-  await page.getByRole("button", { name: /^(新しい文書|新規作成)$/ }).waitFor();
+  // 手動確認ページは focusMode を使わないので、作成ボタンの名前は記事の画面と同じ「新規作成」。
+  await page.getByRole("button", { name: /^新規作成$/ }).waitFor();
   report.browser = `Google Chrome ${browser.version()}、ヘッドあり`;
 
   const frontmostPid = () => Number(osascript('tell application "System Events" to get unix id of first process whose frontmost is true'));
@@ -188,7 +188,7 @@ try {
     await sleep(1000);
     result.selected = inputSource("current").split("\t")[0];
     if (index > 0) await page.getByRole("button", { name: "記録を消す" }).click();
-    await page.getByRole("button", { name: /^(新しい文書|新規作成)$/ }).click();
+    await page.getByRole("button", { name: /^新規作成$/ }).click();
     await page.getByLabel("使用した日本語入力").selectOption({ label: ime.option });
     await sleep(600);
     await focusField();

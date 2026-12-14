@@ -99,18 +99,20 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.getByLabel("本文").fill("本文の確認");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
+    // 公開の操作は、ツールバーの「公開設定」から開くパネルの中にある。
+    await page.getByRole("button", { name: "公開設定", exact: true }).click();
     await page.getByLabel("タグ（カンマ区切り・最大10個）").fill("日記, 日本語");
     page.once("dialog", dialog => { void dialog.accept(); });
     await page.getByRole("button", { name: "記事を公開", exact: true }).click();
     await page.getByText("公開しました。", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
-    await page.locator(".document-list__items li").filter({ hasText: "実通信の文書" }).getByText("公開中", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await page.locator(".document-list__items li").filter({ hasText: "実通信の文書" }).getByRole("img", { name: "公開中", exact: true }).waitFor();
     await page.getByRole("button", { name: "新規作成" }).click();
     await page.getByLabel("タイトル").fill("下書きの記事");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
-    await page.locator(".document-list__items li").filter({ hasText: "下書きの記事" }).getByText("下書き", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
+    await page.locator(".document-list__items li").filter({ hasText: "下書きの記事" }).getByRole("img", { name: "下書き", exact: true }).waitFor();
     if (process.env.TENOTE_CAPTURE_UI) {
       await page.screenshot({ path: "/tmp/tenote-writing-list.png", fullPage: true });
       await page.setViewportSize({ width: 375, height: 812 });
@@ -121,7 +123,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
     await page.getByLabel("本文").fill("未保存の変更");
     page.once("dialog", dialog => { void dialog.dismiss(); });
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
     assert.equal(await page.getByLabel("本文").inputValue(), "未保存の変更");
     await page.getByLabel("本文").fill("本文の確認");
     await page.getByRole("button", { name: "保存", exact: true }).click();
@@ -144,7 +146,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await viewer.getByText("公開する筆者：テスト用プロフィール", { exact: true }).waitFor();
     assert.equal((await reader.cookies()).some(cookie => cookie.name === "__Host-tenote-session"), false);
     await page.getByLabel("本文").fill("# 見出し\n\n[リンク](https://example.com)");
-    await page.getByRole("button", { name: "Markdown プレビュー" }).click();
+    await page.getByRole("button", { name: "プレビュー", exact: true }).click();
     assert.equal(await page.locator(".markdown-preview h2").textContent(), "見出し");
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await page.locator("[data-save-status]").filter({ hasText: "保存しました。" }).waitFor();
@@ -158,7 +160,7 @@ test("HTTPS・ブラウザ・Cookie・認証・PostgreSQL を通して共有と�
     await page.reload(); await mount(page);
     await page.getByRole("button", { name: "実通信の文書", exact: true }).click();
     assert.equal(await page.getByLabel("本文").inputValue(), "本文の確認");
-    await page.getByRole("button", { name: "← 記事一覧へ戻る" }).click();
+    await page.getByRole("button", { name: "記事一覧へ戻る", exact: true }).click();
     await page.getByRole("button", { name: "「実通信の文書」を共有" }).click();
     await page.getByRole("button", { name: "共有リンクを作成" }).click();
     const shareUrl = await page.getByLabel("共有 URL（この画面で控えてください）").inputValue();

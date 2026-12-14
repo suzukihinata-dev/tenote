@@ -84,7 +84,7 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
       await page.locator("[data-auth] form").first().getByLabel("パスワード").fill("password");
       await page.getByRole("button", { name: "ログイン", exact: true }).click();
       await page.getByRole("button", { name: "記事を書く", exact: true }).click();
-      await page.getByRole("button", { name: "新しい文書" }).waitFor();
+      await page.getByRole("button", { name: "新規作成" }).waitFor();
     };
     // アカウントのメニューを開いて項目を選ぶ。
     const menu = async item => {
@@ -93,8 +93,13 @@ test("試験用の認証と HTTP 保存先を実際の編集画面に接続し�
     };
     await mount();
     await login("alice");
-    await page.getByText(/HTTP APIを使う保存画面です/).waitFor();
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    // 保存先の説明は執筆画面ではなく、アカウント設定の「保存とデータについて」に出る。
+    await page.getByText("保存と共有について").first().waitFor({ state: "detached" });
+    await menu("account");
+    await page.getByRole("heading", { name: "保存とデータについて" }).waitFor();
+    await page.getByText(/Vercel の API を経由して Neon に送られ/).waitFor();
+    await page.getByRole("button", { name: "記事を書く", exact: true }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     await page.getByLabel("タイトル").fill("文章");
     await page.getByLabel("本文").fill("hello");
     await page.getByRole("button", { name: "保存", exact: true }).click();

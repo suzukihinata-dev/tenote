@@ -18,6 +18,11 @@ import { mountProfile } from "./publications/profile-view.ts";
 import { mountPublicationControls } from "./publications/publication-controls.ts";
 import { createReaderBody } from "./publications/article-view.ts";
 import { createIcon, type IconName } from "./icons.ts";
+import { createToolbarPopup } from "./editor/toolbar-popup.ts";
+import { API_STORAGE_EXPLANATION, BROWSER_STORAGE_EXPLANATION } from "./storage-explanation.ts";
+
+/** 「…」のメニューの ID。同じ画面に複数の編集画面があっても重ならないようにする。 */
+let moreCount = 0;
 
 export interface AppOptions {
   auth?: AuthService;
@@ -73,9 +78,12 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
         <h2 id="status-title">ログイン</h2>
         <div data-auth></div>
         <div data-profile></div>
+        <section class="storage-info" data-storage-info hidden aria-labelledby="storage-info-title">
+          <h3 id="storage-info-title">保存とデータについて</h3>
+          <p class="storage-explanation" data-storage-text></p>
+        </section>
       </section>
-      <section class="documents-panel" data-documents data-view="documents" hidden aria-labelledby="document-title">
-        <h2 id="document-title">記事の執筆</h2>
+      <section class="documents-panel" data-documents data-view="documents" hidden aria-label="記事を書く">
         <div data-workspace></div>
       </section>
       <section class="documents-panel" data-view="recovery" hidden aria-label="削除した記事"><div data-recovery></div></section>
@@ -87,6 +95,10 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   const profileRoot = root.querySelector<HTMLElement>("[data-profile]")!;
   const searchForm = root.querySelector<HTMLFormElement>("[data-search]")!;
   const statusTitle = root.querySelector<HTMLElement>("#status-title")!;
+  const storageInfo = root.querySelector<HTMLElement>("[data-storage-info]")!;
+  const storageText = root.querySelector<HTMLElement>("[data-storage-text]")!;
+  // 保存先とバックアップ・復旧の説明は、アカウント設定（ローカル版は「保存方法」）の「保存とデータについて」に出す。
+  storageText.textContent = options.httpTransport ? options.storageExplanation ?? API_STORAGE_EXPLANATION : options.storageExplanation ?? BROWSER_STORAGE_EXPLANATION;
   const workspaceRoot = root.querySelector<HTMLElement>("[data-workspace]")!;
   const recoveryRoot = root.querySelector<HTMLElement>("[data-recovery]")!;
   const sharingRoot = root.querySelector<HTMLElement>("[data-sharing]")!;
@@ -211,6 +223,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     if (view !== currentView && menuOpen) setMenu(false, accountArea.contains(dom.activeElement));
     currentView = view;
     syncAccountButton();
+    storageInfo.hidden = !signedIn;
     for (const panel of panels) panel.hidden = panel.dataset.view !== view;
     // 復元画面はアカウントの下、共有の画面は記事を書くの下にあるので、上位のボタンを控えめに示す。
     const section: View = view === "recovery" ? "account" : view === "sharing" ? "documents" : view;
@@ -298,10 +311,14 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     editorRoot: HTMLElement, state: EditorState,
     onChange: (document: TenoteDocument) => void, tools: WorkspaceEditorTools,
   ): WorkspaceEditor => {
-    const editor = mountEditorSessionPrototype(editorRoot, state, onChange, () => {}, {
-      now: options.now, controls: tools.controls, onRecovery: tools.saveabilityChanged,
-    });
-    const previewButton = dom.createElement("button"); previewButton.type = "button"; previewButton.textContent = "Markdown プレビュー"; previewButton.setAttribute("aria-expanded", "false");
+    const toolbarButton = (iconName: IconName, text: string): { button: HTMLButtonElement; label: HTMLElement } => {
+      const button = dom.createElement("button"); button.type = "button"; button.className = "toolbar-button";
+      const label = dom.createElement("span"); label.className = "toolbar-button__label"; label.textContent = text;
+      button.append(createIcon(dom, iconName), label);
+      return { button, label };
+    };
+    // プレビューは本文の下に出し、ツールバーのボタンで開閉する。
+    const { button: previewButton } = toolbarButton("eye", "プレビュー"); previewButton.setAttribute("aria-expanded", "false");
     const preview = dom.createElement("section"); preview.className = "markdown-preview"; preview.hidden = true; preview.setAttribute("aria-label", "Markdown プレビュー");
     // プレビューも公開記事と同じ部品で描き、右上の切り替えで入力の色を付ける（初期値は単色）。
     // 本文欄の切り替えと同じ画面に並ぶので、読み上げの名前で区別する。
@@ -310,10 +327,45 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     const renderPreview = (): void => { const current = editorState.document; previewBody.render({ text: current?.text ?? "", spans: current?.spans ?? [] }); };
     previewButton.addEventListener("click", () => {
       preview.hidden = !preview.hidden; previewButton.setAttribute("aria-expanded", String(!preview.hidden));
-      if (!preview.hidden) renderPreview();
+      if (!preview.hidden) { renderPreview(); preview.scrollIntoView?.({ block: "nearest" }); }
     });
-    tools.controls.append(previewButton, preview);
-    const publicationControls = publications ? mountPublicationControls(tools.controls, publications, state, () => feed.reload(), () => !tools.isBusy() && !editor.inRecovery()) : null;
+    const below = dom.createElement("div"); below.dataset.editorBelow = ""; below.append(preview);
+    const editor = mountEditorSessionPrototype(editorRoot, state, onChange, () => {}, {
+      now: options.now, controls: below,
+      onRecovery: tools.saveabilityChanged,
+    });
+    // 公開中・下書きのバッジ（タイトルの横）と、公開中の記事を保存したときの案内（ツールバーのすぐ下）。
+    const badgeSlot = editorRoot.querySelector<HTMLElement>("[data-title-badge]");
+    const publishNote = dom.createElement("p"); publishNote.className = "editor-publish-note"; publishNote.dataset.publishNote = "";
+    publishNote.textContent = "保存すると、公開中の記事も更新されます"; publishNote.hidden = true;
+    tools.controls.after(publishNote);
+    const showPublished = (published: boolean): void => {
+      if (badgeSlot) {
+        const badge = dom.createElement("span"); badge.className = `badge badge--${published ? "published" : "draft"}`; badge.dataset.publicationBadge = published ? "published" : "draft";
+        badge.textContent = published ? "公開中" : "下書き";
+        badgeSlot.replaceChildren(badge);
+      }
+      publishNote.hidden = !published;
+    };
+    const publicationControls = publications ? mountPublicationControls(publications, state, () => feed.reload(), () => !tools.isBusy() && !editor.inRecovery(), { onPublishedChange: showPublished }, dom) : null;
+    // 「…」のメニュー。書き出しと、その説明を置く。
+    const moreWrap = dom.createElement("div"); moreWrap.className = "toolbar-menu";
+    const more = dom.createElement("button"); more.type = "button"; more.className = "icon-button"; more.dataset.moreButton = "";
+    // ARIA の menu ロールではなく、開閉ボタンと項目のリストにする（アカウントのメニューと同じ）。aria-haspopup は付けない。
+    more.setAttribute("aria-label", "その他"); more.dataset.tip = "その他"; more.append(createIcon(dom, "ellipsis"));
+    const menu = dom.createElement("ul"); menu.className = "toolbar-menu__list"; menu.id = `editor-more-menu-${++moreCount}`;
+    const exportItem = dom.createElement("li");
+    const exportButton = editorRoot.querySelector<HTMLButtonElement>("[data-text-export]");
+    const exportNote = dom.createElement("span"); exportNote.className = "toolbar-menu__note"; exportNote.id = `${menu.id}-export-note`; exportNote.textContent = "本文のみ。色や入力属性は含まれません";
+    if (exportButton) { exportButton.setAttribute("aria-describedby", exportNote.id); exportItem.append(exportButton, exportNote); }
+    menu.append(exportItem); moreWrap.append(more, menu);
+    const morePopup = createToolbarPopup(more, menu, { focusOnOpen: () => menu.querySelector<HTMLElement>("button:not(:disabled)") });
+    // 項目を選んだらメニューを閉じ、押した項目が隠れる代わりにフォーカスをボタンへ戻す。
+    menu.addEventListener("click", event => { if ((event.target as Element).closest("button")) morePopup.close(true); });
+    // ツールバーは「状態・プレビュー・公開設定・保存・…」の順に並べる。
+    tools.saveButton.before(previewButton);
+    if (publicationControls) { tools.saveButton.before(publicationControls.toggle); tools.controls.append(publicationControls.panel); }
+    tools.saveButton.after(moreWrap);
     // 編集画面自身の保存ボタンは隠し、文書管理の保存ボタンだけを出す。最初のボタンは入力の色の切り替えなので名指しで探す。
     const own = editorRoot.querySelector<HTMLButtonElement>("[data-editor-save]");
     if (own) own.hidden = true;
@@ -321,7 +373,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
     editorRoot.querySelector<HTMLTextAreaElement>("textarea")?.focus();
     return {
       update(next): void { editorState = next; editor.update(next); publicationControls?.update(next); if (!preview.hidden) renderPreview(); },
-      destroy(): void { publicationControls?.destroy(); previewBody.destroy(); editor.destroy(); },
+      destroy(): void { publicationControls?.destroy(); morePopup.destroy(); publishNote.remove(); previewBody.destroy(); editor.destroy(); },
       canSave(): boolean { return !editor.inRecovery(); },
     };
   };
@@ -333,10 +385,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       createId: () => crypto.randomUUID(),
       now: () => new Date().toISOString(),
       confirmDiscard,
-      headingLevel: "h3",
       focusMode: options.focusMode !== false,
       ...(publications ? { loadPublishedIds: () => publications.publishedIds() } : {}),
-      ...(options.httpTransport ? { storageExplanation: options.storageExplanation ?? "HTTP APIを使う保存画面です。保存先と認証の運用を確認してください。テキスト書き出しでは本文のみを保存します。" } : {}),
       recoveryAvailable: Boolean(options.httpTransport),
       ...(options.httpTransport ? { onShare: (document: TenoteDocument) => {
         shareView?.destroy();

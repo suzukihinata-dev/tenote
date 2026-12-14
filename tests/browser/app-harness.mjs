@@ -48,7 +48,7 @@ export async function openApp(t, { permissions = [] } = {}) {
         });
       }, options);
       await target.getByRole("button", { name: "記事を書く", exact: true }).click();
-      await target.getByRole("button", { name: "新しい文書" }).waitFor();
+      await target.getByRole("button", { name: "新規作成" }).waitFor();
       await target.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     };
     /** フォーカス位置を、画面に示された名前で読む。 */

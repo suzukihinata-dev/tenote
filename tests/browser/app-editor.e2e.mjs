@@ -8,8 +8,14 @@ test("認証後に新規文書を作り、本文を編集し元に戻せる", { 
   try {
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
     await mount();
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     const field = page.getByLabel("本文");
+    // 書き出しメニュー（ローカル版）にも、本文のみを書き出す説明がある。
+    await page.getByRole("button", { name: "その他", exact: true }).click();
+    await page.getByText("本文のみ。色や入力属性は含まれません", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "その他", exact: true }).click();
+    await page.getByText("本文のみ。色や入力属性は含まれません", { exact: true }).waitFor({ state: "hidden" });
+    await field.focus();
     // 作成したらすぐ本文を入力できる。
     strictEqual(await field.evaluate(el => el === document.activeElement), true);
     await page.keyboard.type("abc");

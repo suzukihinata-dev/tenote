@@ -21,7 +21,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await mount();
     strictEqual(await focused(), "body");
 
-    // Tab で「新しい文書」へ移動し、Enter で作る。作成直後に本文へフォーカスが移り、そのまま入力できる。
+    // Tab で「新規作成」へ移動し、Enter で作る。作成直後に本文へフォーカスが移り、そのまま入力できる。
     await page.locator(".app-header h1 a").focus();
     strictEqual(await focused(), "tenote");
     await tab("フィード");
@@ -29,7 +29,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await tab("アカウント");
     await tab("記事検索");
     await tab("検索");
-    await tab("新しい文書");
+    await tab("新規作成");
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
     await page.keyboard.type("abc");
@@ -49,15 +49,27 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await field.inputValue(), "abc");
     await field.focus();
 
-    // Tab で「テキストを書き出す」へ移動し、Enter で書き出す。
-    await tab("テキストを書き出す");
+    // ツールバーの「…」を Enter で開くと、フォーカスが「テキストを書き出す」へ移る。Enter で書き出すとメニューが閉じ、フォーカスは「…」へ戻る。
+    // Esc でも閉じて、フォーカスは「…」へ戻る。
+    const moreButton = page.getByRole("button", { name: "その他", exact: true });
+    await moreButton.focus();
+    strictEqual(await moreButton.getAttribute("aria-expanded"), "false");
+    await page.keyboard.press("Enter");
+    strictEqual(await moreButton.getAttribute("aria-expanded"), "true");
+    strictEqual(await focused(), "テキストを書き出す");
+    await page.keyboard.press("Escape");
+    strictEqual(await moreButton.getAttribute("aria-expanded"), "false");
+    strictEqual(await focused(), "その他");
+    await page.keyboard.press("Enter");
     const download = page.waitForEvent("download");
     await page.keyboard.press("Enter");
     strictEqual(await (await download).suggestedFilename(), "無題.txt");
+    strictEqual(await moreButton.getAttribute("aria-expanded"), "false");
+    strictEqual(await focused(), "その他");
 
     // 本文欄の右上の「詳しく」と「入力の色」にも Tab で移れる。
     // 切り替えは Space と Enter で操作でき、本文は変えない。「詳しく」は Enter で開閉する。
-    await back("本文");
+    await field.focus();
     await back("入力の色");
     await back("詳しく（入力の色）");
     const more = page.getByRole("button", { name: "詳しく（入力の色）", exact: true });
@@ -90,25 +102,20 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await focused(), "入力の色");
     strictEqual(await field.inputValue(), "abc");
 
-    // タイトルを入力し、Tab で「保存」へ移動して Enter で保存する。
+    // タイトルを入力し、ツールバーの「保存」へ Shift+Tab で戻って Enter で保存する（ツールバーは編集画面の先頭にある）。
     await back("詳しく（入力の色）");
     await back("タイトル");
     await page.keyboard.type("鍵盤の文書");
     await page.getByText("未保存の変更があります。", { exact: true }).waitFor();
-    await tab("詳しく（入力の色）");
-    await tab("入力の色");
-    await tab("本文");
-    await tab("テキストを書き出す");
-    await tab("保存");
+    await back("その他");
+    await back("保存");
     await page.keyboard.press("Enter");
     await page.getByText("保存しました。", { exact: true }).waitFor();
     strictEqual(await focused(), "保存");
 
-    // 一覧へ戻り、Enter で別の文書を作る。本文でショートカットを押しても保存できる。
-    await back("タイトル", 5);
-    await back("「鍵盤の文書」を削除");
-    await back("鍵盤の文書");
-    await back("新しい文書");
+    // 一覧の最後の行の「新規作成」へ戻り、Enter で別の文書を作る。本文でショートカットを押しても保存できる。
+    await back("プレビュー");
+    await back("新規作成");
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
     strictEqual(await field.inputValue(), "");
@@ -119,6 +126,10 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
 
     // 一覧の「削除」を Enter で押すと確認になり、取り消せる。フォーカスは確認のボタンへ移る。
     await back("タイトル", 3);
+    await back("その他");
+    await back("保存");
+    await back("プレビュー");
+    await back("新規作成");
     await back("「鍵盤の文書」を削除");
     await page.keyboard.press("Enter");
     await page.getByText("「鍵盤の文書」を削除しますか？ 削除後は復元できません。", { exact: true }).waitFor();
@@ -127,21 +138,22 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await page.keyboard.press("Enter");
     strictEqual(await page.getByRole("button", { name: "鍵盤の文書", exact: true }).count(), 1);
     strictEqual(await focused(), "「鍵盤の文書」を削除");
-    // もう一度押して「削除する」で確定すると一覧から消え、フォーカスは「新しい文書」へ移る。
+    // もう一度押して「削除する」で確定すると一覧から消え、フォーカスは「新規作成」へ移る。
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "削除する");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "鍵盤の文書", exact: true }).waitFor({ state: "detached" });
-    strictEqual(await focused(), "新しい文書");
+    strictEqual(await focused(), "新規作成");
 
     // 開いている文書に保存していない変更があるまま別の文書を作るときは確認を求められる。
     await page.keyboard.press("Enter");
     strictEqual(await focused(), "本文");
     await page.keyboard.type("x");
     await back("タイトル", 3);
-    await back("「無題の文書」を削除");
-    await back("無題の文書");
-    await back("新しい文書");
+    await back("その他");
+    await back("保存");
+    await back("プレビュー");
+    await back("新規作成");
     page.once("dialog", async dialog => { const message = dialog.message(); await dialog.dismiss(); strictEqual(message, discardQuestion); });
     await page.keyboard.press("Enter");
     strictEqual(await field.inputValue(), "x");
@@ -153,9 +165,13 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     // Shift+Tab で「ログアウト」へ戻り、Enter でログアウトする。確認をキャンセルすると編集は保たれる。
     await page.keyboard.type("next");
     await back("タイトル", 3);
-    await back("「無題の文書」を削除");
-    await back("無題の文書");
-    await back("新しい文書");
+    await back("その他");
+    await back("保存");
+    await back("プレビュー");
+    await back("新規作成");
+    // 無題の記事は、本文の冒頭が名前になる。
+    await back("「無題の記事：second」を削除");
+    await back("無題の記事：second");
     await back("検索");
     await back("記事検索");
     await back("アカウント");
@@ -188,7 +204,7 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     strictEqual(await field.count(), 0);
     strictEqual(await focused(), "メールアドレス");
 
-    // ログインすると、一覧が揃った後に「新しい文書」へフォーカスが移る。
+    // ログインすると、一覧が揃った後に「新規作成」へフォーカスが移る。
     await page.getByRole("button", { name: "記事を書く", exact: true }).click();
     await page.getByLabel("メールアドレス").focus();
     await page.keyboard.type("test@example.invalid");
@@ -197,9 +213,10 @@ test("キーボードだけで文書の作成・編集・保存・削除と表�
     await tab("ログイン");
     await page.keyboard.press("Enter");
     await page.getByText(/test@example.invalid でログイン中/).waitFor({ state: "attached" });
-    await page.getByRole("button", { name: "無題の文書", exact: true }).waitFor();
-    strictEqual(await focused(), "新しい文書");
-    await tab("無題の文書");
+    await page.getByRole("button", { name: "無題の記事：second", exact: true }).waitFor();
+    strictEqual(await focused(), "新規作成");
+    await back("「無題の記事：second」を削除");
+    await back("無題の記事：second");
     await page.keyboard.press("Enter");
     // 保存先から読み込んだ後に編集画面が開き、本文へフォーカスが移る。
     await field.waitFor();

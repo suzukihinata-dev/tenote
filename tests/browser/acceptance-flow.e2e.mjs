@@ -32,7 +32,7 @@ test("受け入れ確認の流れ：作成と変換を含む入力、速度と�
     await mount({ controlledClock: true });
 
     // 1. 文書を作成し、日本語の変換を含む文章を入力する。
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     await title.fill("受け入れ確認");
     await field.focus();
     await commit("きょう", "今日");

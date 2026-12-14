@@ -22,14 +22,8 @@
 
 デザインレビューにもとづく画面の修正（親Issue [#139](https://github.com/suzukihinata-dev/tenote/issues/139)）。R1-061 から R1-065 の順に、PR を積み重ねて進める。main へのマージと本番反映は利用者の確認後に行う。
 
-- [ ] R1-064 記事一覧と執筆画面の操作を整理する @suzukihinata-dev ([#143](https://github.com/suzukihinata-dev/tenote/issues/143))
-  - 完了条件：「保存と共有について」をなくし、「新規作成」を一覧の一番下に置く。一覧の行を56px以下の1行にする。エディターの操作を本文の上のツールバーにまとめ、本文の太さを400にする。公開中・下書きのバッジを示す。
-
 - [ ] R1-065 アカウント・共有・用語・記事ページを整える @suzukihinata-dev ([#144](https://github.com/suzukihinata-dev/tenote/issues/144))
   - 完了条件：危険な操作のボタンを区別し、共有をダイアログにし、アカウント設定の並びと用語（記事・タグ・公開・共有）をそろえる。記事ページと画面ごとのタイトル・favicon・アプリ内の確認ダイアログを整える。
-
-- [ ] R1-043 画面の階層と文書操作の見やすさを改善する @suzukihinata-dev ([#105](https://github.com/suzukihinata-dev/tenote/issues/105))
-  - 完了条件（2026-12-14 更新）：入力の特徴は本文の右上のトグルで確認でき、色付きのときだけ凡例と「詳しく」を示す。記事一覧の行は1行に収まり、「新規作成」は一覧の一番下にある。エディターの操作は本文の上のツールバーにまとまる。R1-061 と R1-064 で対応する。
 
 - [ ] R1-034 並行開発の担当分担と共通基盤を整える @suzukihinata-dev ([#35](https://github.com/suzukihinata-dev/tenote/issues/35))
   - 状況：契約書・開発ガイド・起動確認用基盤を作成。KMC-Y-Kimura の GitHub Issue 担当者設定は権限上未完了。

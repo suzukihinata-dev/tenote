@@ -1,6 +1,5 @@
 import { mountApp } from "../../src/ui/app.ts";
 import "../../src/styles/global.css";
-import { API_STORAGE_EXPLANATION } from "../../src/ui/storage-explanation.ts";
 import { createFakeTransport, emptyFakeApiState, FAKE_API_KEY } from "./fake-http-api.ts";
 import { sampleFakeApiState } from "./sample-data.ts";
 
@@ -17,4 +16,4 @@ if (seed && sessionStorage.getItem(FAKE_API_KEY) === null) {
   sessionStorage.setItem(FAKE_API_KEY, JSON.stringify(state));
 }
 const focusMode = params.get("focusMode") !== "false";
-mountApp(root, { httpTransport: createFakeTransport(), storageExplanation: API_STORAGE_EXPLANATION, ...(focusMode ? {} : { focusMode: false }) });
+mountApp(root, { httpTransport: createFakeTransport(), ...(focusMode ? {} : { focusMode: false }) });

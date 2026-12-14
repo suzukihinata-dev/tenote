@@ -8,7 +8,7 @@ test("画面切り替えで未保存の本文と入力の特徴を維持する",
   try {
     await page.setViewportSize({ width: 375, height: 812 });
     await mount();
-    await page.getByRole("button", { name: "新しい文書" }).click();
+    await page.getByRole("button", { name: "新規作成" }).click();
     const field = page.getByLabel("本文");
     await field.fill("まだ保存していない文章");
     // 「入力の特徴」の画面は廃止した。範囲ごとの表示はエディターの「詳しく」で確かめる。
