@@ -53,6 +53,9 @@ export async function openHttpApp(t, { viewport = { width: 1280, height: 900 }, 
      */
     const open = async (hash = "", options = {}, target = page) => {
       // 同じ URL への移動は再読み込みにならないことがあるため、状態を消してから読み込み直す。
+      // hash だけが違う URL への移動は同じ文書の中の移動になり、アプリが共有リンクの出入りで開き直すと評価と競合するので、
+      // いったん空のページへ移ってから開く（毎回、新しい文書として読み込む）。
+      await target.goto("about:blank");
       await target.goto(url(hash, options));
       await target.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });
       await target.reload();

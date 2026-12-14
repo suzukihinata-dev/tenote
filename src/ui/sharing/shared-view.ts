@@ -10,6 +10,9 @@ export const SHARED_NOTE = "共有された執筆の記録です。閲覧専用�
  * 文字列を HTML として扱わない。
  */
 export function mountSharedView(root: HTMLElement, service: HttpSharing, token: string): void {
+  // 共有ページは本体と別の組み立てなので、戻る・進むや hash の変更で共有リンクを離れたら開き直して本体を出す。
+  const view = root.ownerDocument.defaultView;
+  view?.addEventListener("hashchange", () => { if (!view.location.hash.startsWith("#share=")) view.location.reload(); });
   const dom = root.ownerDocument;
   const main = dom.createElement("main");
   main.className = "shell";
