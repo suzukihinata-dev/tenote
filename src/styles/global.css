@@ -201,9 +201,10 @@ html:has(.workspace-editor:not([hidden]) .editor-toolbar) { scroll-padding-top: 
 .markdown-body { line-height: 1.8; overflow-wrap: anywhere; }
 /* 本文の見出しは記事のタイトル（h2）の下の h3 から始まる。見た目の大きさは、Markdown の段階ごとに以前と同じにする。 */
 .markdown-body h3, .markdown-body h4, .markdown-body h5 { margin-top: 1.4em; }
-.markdown-body h3 { font-size: 1.5em; }
-.markdown-body h4 { font-size: 1.17em; }
-.markdown-body h5 { font-size: 1em; }
+/* 以前の段階（# は h2、## は h3、### は h4、#### は h5）と同じ大きさ・行の高さ・下の余白にする。 */
+.markdown-body h3 { font-size: 1.3rem; }
+.markdown-body h4 { margin-bottom: 1rem; font-size: 1.05rem; line-height: 1.35; }
+.markdown-body h5 { margin-bottom: 1.33em; font-size: 1em; }
 .markdown-body h6 { font-size: .83em; }
 .markdown-body pre { overflow-x: auto; padding: 1rem; border-radius: .5rem; background: #edf2ec; }
 .markdown-body blockquote { margin-left: 0; padding-left: 1rem; border-left: .2rem solid #9fb4a4; }

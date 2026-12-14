@@ -52,10 +52,11 @@ test("記事ページと共有ページ：本文の見出しはタイトル（h2
       strictEqual(await page.getByRole("heading", { level: 2, name: "朝の散歩" }).count(), 1, hash);
       strictEqual(await page.locator(".markdown-body h2").count(), 0, hash);
       ok(await page.locator(".markdown-body h3").count() >= 1, hash);
-      // 見た目の大きさは以前の h2 と同じ（本文の文字より大きい）。
+      // 見た目の大きさは以前の h2（1.3rem）と同じで、本文の文字より大きい。
       const [heading, paragraph] = await Promise.all([".markdown-body h3", ".markdown-body p"].map(selector =>
         page.locator(selector).first().evaluate(element => parseFloat(getComputedStyle(element).fontSize))));
-      ok(heading >= paragraph * 1.4, `${hash}: 見出し ${heading}px・本文 ${paragraph}px`);
+      strictEqual(heading, 20.8, hash);
+      ok(heading > paragraph, `${hash}: 見出し ${heading}px・本文 ${paragraph}px`);
     }
   } finally { await close(); }
 });
