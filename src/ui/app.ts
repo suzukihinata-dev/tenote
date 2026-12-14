@@ -74,6 +74,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
           </form>
         </div>
       </header>
+      <p class="visually-hidden" role="status" data-app-announcer></p>
       <section data-view="feed" aria-label="フィード"><div data-feed></div></section>
       <section class="documents-panel" data-view="article" hidden aria-label="公開記事"><div data-article></div></section>
       <section class="account-panel" data-view="account" aria-labelledby="status-title">
@@ -114,6 +115,8 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   const logoutSlot = root.querySelector<HTMLElement>("[data-account-logout]")!;
   const dangerSlot = root.querySelector<HTMLElement>("[data-account-danger]")!;
   const header = root.querySelector<HTMLElement>("[data-app-header]")!;
+  // 画面が切り替わって、その画面の中の状態の文が読み上げられないときの告知（例：ログインして「記事を書く」へ移ったとき）。
+  const announcer = root.querySelector<HTMLElement>("[data-app-announcer]")!;
   const accountButton = root.querySelector<HTMLButtonElement>("[data-account-menu-button]")!;
   const accountArea = root.querySelector<HTMLElement>("[data-account-area]")!;
   const accountMenu = root.querySelector<HTMLElement>("[data-account-menu]")!;
@@ -143,6 +146,23 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   let editingTitle: string | null = null;
   let updateTitle = (): void => {};
   const feed = mountFeed(feedRoot, publications, id => { navigate("article", id); }, () => { searchForm.reset(); }, () => { updateTitle(); });
+  // 画面の見出しは、押したボタンが消えたときのフォーカスの移動先にする（Tab の順には入れない）。
+  const feedTitle = feedRoot.querySelector<HTMLElement>("#feed-title");
+  feedTitle?.setAttribute("tabindex", "-1");
+  statusTitle.tabIndex = -1;
+  const announce = (message: string): void => {
+    announcer.textContent = "";
+    // 同じ文でも読み上げられるよう、空にしてから次の瞬間に入れる。
+    win?.setTimeout(() => { announcer.textContent = message; }, 50);
+  };
+  /** 押したボタンや入力欄が、隠れた・無効になった・消えたことで、フォーカスが失われているか。 */
+  const focusLost = (): boolean => {
+    const active = dom.activeElement;
+    return !active || active === dom.body || Boolean(active.closest("[hidden]")) || (active as HTMLButtonElement).disabled === true;
+  };
+  /** 画面の見出し（記事を書くと記事は、それぞれの部品がフォーカスを移す）。 */
+  const viewHeading = (view: View): HTMLElement | null =>
+    view === "feed" ? feedTitle : view === "account" ? statusTitle : view === "recovery" ? recoveryRoot.querySelector<HTMLElement>("h2") : null;
   // ナビのボタンの絵。名前は aria-label が担い、SVG は読み上げから外す。
   const setIcon = (button: HTMLElement, name: IconName): void => { button.replaceChildren(createIcon(dom, name)); };
   setIcon(root.querySelector<HTMLElement>('[data-view-button="feed"]')!, "house");
@@ -316,8 +336,13 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       }
     }
   }
+  let routed = false;
   function navigate(view: View, id?: string, push = true): void {
+    const previous = currentView;
     showView(view);
+    // 画面が変わり、押したボタン（記事の「← フィードへ戻る」やタグなど）が隠れてフォーカスが失われたら、新しい画面の見出しへ移す。
+    // 起動直後の表示ではフォーカスを動かさない。
+    if (routed && previous !== currentView && focusLost()) viewHeading(currentView)?.focus();
     if (push && win) {
       const hash = currentView === "article" && id ? `#article=${encodeURIComponent(id)}` : `#${currentView}`;
       if (win.location.hash !== hash) win.history.pushState(null, "", hash);
@@ -372,6 +397,7 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
   });
   win?.addEventListener("popstate", route);
   route();
+  routed = true;
   const confirmDiscard = (): Promise<boolean> => confirmDialog(dom, {
     title: "変更を破棄しますか？", message: "保存されていない変更があります。破棄すると元に戻せません。", confirmLabel: "破棄する", danger: true,
   });
@@ -486,9 +512,18 @@ export function mountApp(root: HTMLElement, options: AppOptions = {}): void {
       canSignOut,
       hasUnsavedChanges: () => workspace !== null && !workspace.canClose(),
       slots: { logout: logoutSlot, danger: dangerSlot },
-      onAuthenticatedChange(authenticated) {
+      onAuthenticatedChange(authenticated, { fromForm }) {
         signedIn = authenticated;
-        if (authenticated) { openWorkspace(area.contains(dom.activeElement) && pendingWrite && pendingTarget === "documents"); if (publications) profileView = mountProfile(profileRoot, publications); if (pendingWrite) { pendingWrite = false; navigate(pendingTarget); } else showView(currentView); }
+        if (authenticated) {
+          // ログインのフォームから来たら、行き先の主な操作（記事を書くなら「新規作成」）へフォーカスを移す。
+          // 通信中はフォームが無効になってフォーカスが失われるため、activeElement ではなく fromForm で判断する。
+          const toDocuments = pendingWrite && pendingTarget === "documents";
+          openWorkspace((fromForm || area.contains(dom.activeElement)) && toDocuments);
+          if (publications) profileView = mountProfile(profileRoot, publications);
+          if (pendingWrite) { pendingWrite = false; navigate(pendingTarget); } else showView(currentView);
+          if (fromForm && currentView !== "account") announce("ログインしました。");
+          if (fromForm && !toDocuments && focusLost()) viewHeading(currentView)?.focus();
+        }
         else { const wasSignedIn = workspace !== null; closeWorkspace(); leaveToAccount(wasSignedIn); }
       },
     });
